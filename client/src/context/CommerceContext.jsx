@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useDb } from '../hooks/useDb'
-import { useLocalStorageDb } from '../hooks/useLocalStorageDb'
 import { getSellingPrice, getStoreProducts } from '../lib/catalog'
 import {
   calculateTotals,
@@ -10,7 +9,6 @@ import {
   normalizeIds,
   todayString,
 } from '../lib/commerce'
-import { STORAGE_KEYS } from '../lib/storage'
 import { CommerceContext } from './commerceContextObject'
 
 const EMPTY_CART = Object.freeze({ version: 1, items: [] })
@@ -21,23 +19,11 @@ function normalizeEmail(value) {
 }
 
 export function CommerceProvider({ children }) {
-  const { db, updateDb } = useDb()
-  const [storedCart, setStoredCart] = useLocalStorageDb(
-    STORAGE_KEYS.cart,
-    EMPTY_CART,
-  )
-  const [storedWishlist, setStoredWishlist] = useLocalStorageDb(
-    STORAGE_KEYS.wishlist,
-    EMPTY_LIST,
-  )
-  const [storedCompare, setStoredCompare] = useLocalStorageDb(
-    STORAGE_KEYS.compare,
-    EMPTY_LIST,
-  )
-  const [storedSession, setStoredSession] = useLocalStorageDb(
-    STORAGE_KEYS.session,
-    null,
-  )
+  const { db } = useDb()
+  const [storedCart, setStoredCart] = useState(EMPTY_CART)
+  const [storedWishlist, setStoredWishlist] = useState(EMPTY_LIST)
+  const [storedCompare, setStoredCompare] = useState(EMPTY_LIST)
+  const [storedSession, setStoredSession] = useState(null)
 
   const cart = useMemo(() => normalizeCart(storedCart), [storedCart])
   const wishlist = useMemo(
@@ -57,10 +43,6 @@ export function CommerceProvider({ children }) {
       (user) =>
         Number(user.id) === sessionUserId && user.active !== false,
     ) || null
-
-  useEffect(() => {
-    if (storedSession !== null && !currentUser) setStoredSession(null)
-  }, [currentUser, setStoredSession, storedSession])
 
   const cartLines = useMemo(
     () =>
@@ -275,27 +257,9 @@ export function CommerceProvider({ children }) {
         throw new Error('An account with that email already exists.')
       }
 
-      const passwordHash = await hashPassword(normalizedPassword)
-      const nextId = Math.max(0, ...(db.users || []).map((user) => Number(user.id) || 0)) + 1
-      const user = {
-        id: nextId,
-        name: normalizedName,
-        email: normalizedEmail,
-        phone: '',
-        role: 'customer',
-        active: true,
-        passwordHash,
-        addrs: [],
-      }
-
-      updateDb((currentDb) => ({
-        ...currentDb,
-        users: [...(currentDb.users || []), user],
-      }))
-      setStoredSession({ userId: user.id })
-      return user
+      throw new Error('Account creation is unavailable in the static demo.')
     },
-    [db.users, setStoredSession, updateDb],
+    [db.users],
   )
 
   const signOut = useCallback(() => {
@@ -303,19 +267,12 @@ export function CommerceProvider({ children }) {
   }, [setStoredSession])
 
   const updateProfile = useCallback(
-    (patch) => {
+    () => {
       if (!currentUser) throw new Error('Sign in to update your profile.')
 
-      updateDb((currentDb) => ({
-        ...currentDb,
-        users: (currentDb.users || []).map((user) =>
-          Number(user.id) === Number(currentUser.id)
-            ? { ...user, ...patch }
-            : user,
-        ),
-      }))
+      throw new Error('Profile changes are unavailable in the static demo.')
     },
-    [currentUser, updateDb],
+    [currentUser],
   )
 
   const updatePassword = useCallback(
@@ -330,57 +287,26 @@ export function CommerceProvider({ children }) {
         throw new Error('Your current password is incorrect.')
       }
 
-      const passwordHash = await hashPassword(nextPassword)
-      updateDb((currentDb) => ({
-        ...currentDb,
-        users: (currentDb.users || []).map((user) =>
-          Number(user.id) === Number(currentUser.id)
-            ? { ...user, passwordHash }
-            : user,
-        ),
-      }))
+      await hashPassword(nextPassword)
+      throw new Error('Password changes are unavailable in the static demo.')
     },
-    [currentUser, updateDb],
+    [currentUser],
   )
 
   const addAddress = useCallback(
-    (address) => {
+    () => {
       if (!currentUser) throw new Error('Sign in to save an address.')
-      const addrs = Array.isArray(currentUser.addrs) ? currentUser.addrs : []
-      const nextId =
-        Math.max(0, ...addrs.map((item) => Number(item.id) || 0)) + 1
-
-      updateDb((currentDb) => ({
-        ...currentDb,
-        users: (currentDb.users || []).map((user) =>
-          Number(user.id) === Number(currentUser.id)
-            ? { ...user, addrs: [...addrs, { ...address, id: nextId }] }
-            : user,
-        ),
-      }))
+      throw new Error('Address changes are unavailable in the static demo.')
     },
-    [currentUser, updateDb],
+    [currentUser],
   )
 
   const removeAddress = useCallback(
-    (addressId) => {
+    () => {
       if (!currentUser) throw new Error('Sign in to update your addresses.')
-
-      updateDb((currentDb) => ({
-        ...currentDb,
-        users: (currentDb.users || []).map((user) =>
-          Number(user.id) === Number(currentUser.id)
-            ? {
-                ...user,
-                addrs: (user.addrs || []).filter(
-                  (address) => Number(address.id) !== Number(addressId),
-                ),
-              }
-            : user,
-        ),
-      }))
+      throw new Error('Address changes are unavailable in the static demo.')
     },
-    [currentUser, updateDb],
+    [currentUser],
   )
 
   const createOrder = useCallback(
@@ -429,28 +355,10 @@ export function CommerceProvider({ children }) {
         note,
       }
 
-      updateDb((currentDb) => ({
-        ...currentDb,
-        orders: [...(currentDb.orders || []), order],
-        products: (currentDb.products || []).map((product) => {
-          const item = items.find(
-            (line) => Number(line.id) === Number(product.id),
-          )
-          return item
-            ? {
-                ...product,
-                stock: Math.max(
-                  0,
-                  (Number(product.stock) || 0) - item.quantity,
-                ),
-              }
-            : product
-        }),
-      }))
       clearCart()
       return order
     },
-    [cartLines, clearCart, currentUser, db.orders, db.settings, subtotal, updateDb],
+    [cartLines, clearCart, currentUser, db.orders, db.settings, subtotal],
   )
 
   const value = useMemo(

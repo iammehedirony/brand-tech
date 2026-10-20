@@ -1,4 +1,4 @@
-import { HashRouter, Route, Routes, useParams } from 'react-router-dom'
+import { BrowserRouter, Route, Routes, useParams } from 'react-router-dom'
 import AdminDashboard from '../components/admin/AdminDashboard'
 import AdminSection from '../components/admin/AdminSection'
 import AdminShell from '../components/admin/AdminShell'
@@ -26,7 +26,7 @@ function BuilderRoute() {
 
 export default function AppRouter() {
   return (
-    <HashRouter>
+    <BrowserRouter>
       <Routes>
         <Route path="/admin" element={<AdminShell />}>
           <Route index element={<AdminDashboard />} />
@@ -53,6 +53,6 @@ export default function AppRouter() {
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>
-    </HashRouter>
+    </BrowserRouter>
   )
 }
