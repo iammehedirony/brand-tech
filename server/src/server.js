@@ -1,5 +1,6 @@
 import app from './app.js'
 import { env } from './config/env.js'
+import prisma, { pool } from './lib/prisma.js'
 
 const server = app.listen(env.port, () => {
   console.log(
@@ -17,7 +18,12 @@ function shutdown(signal) {
       return
     }
 
-    process.exit(0)
+    Promise.all([prisma.$disconnect(), pool.end()])
+      .then(() => process.exit(0))
+      .catch((disconnectError) => {
+        console.error('Failed to close database connections.', disconnectError)
+        process.exitCode = 1
+      })
   })
 }
 

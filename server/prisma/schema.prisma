@@ -55,6 +55,7 @@ model User {
   passwordHash String
   role         UserRole  @default(CUSTOMER)
   active       Boolean   @default(true)
+  tokenVersion Int       @default(0)
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 

@@ -1,18 +1,32 @@
+import { sendError } from '../utils/response.js'
+import { logger } from '../utils/logger.js'
+
 export function notFoundHandler(request, response) {
-  response.status(404).json({
-    success: false,
-    message: `Route not found: ${request.method} ${request.originalUrl}`,
-  })
+  return sendError(
+    response,
+    `Route not found: ${request.method} ${request.originalUrl}`,
+    404,
+  )
 }
 
 export function errorHandler(error, _request, response, _next) {
-  console.error(error)
+  const statusCode =
+    error.statusCode ||
+    (error.type === 'entity.parse.failed' ? 400 : error.code === 'P2002' ? 409 : 500)
+  const message =
+    error.code === 'P2002'
+      ? 'A record with that unique value already exists.'
+      : statusCode >= 500
+        ? 'Internal server error.'
+        : error.message
 
-  response.status(error.statusCode || 500).json({
-    success: false,
-    message:
-      error.statusCode && error.message
-        ? error.message
-        : 'Internal server error.',
+  logger.error(error.message, {
+    name: error.name,
+    statusCode,
+    stack: error.stack,
   })
+
+  const details = statusCode < 500 ? error.details : undefined
+
+  return sendError(response, message, statusCode, details)
 }

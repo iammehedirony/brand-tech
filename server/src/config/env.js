@@ -1,13 +1,34 @@
 import 'dotenv/config'
 
 const port = Number.parseInt(process.env.PORT || '5000', 10)
+const databaseUrl = process.env.DATABASE_URL
+const jwtSecret = process.env.JWT_SECRET
+const jwtRefreshSecret = process.env.JWT_REFRESH_SECRET
 
 if (Number.isNaN(port) || port < 1 || port > 65535) {
   throw new Error('PORT must be a valid TCP port.')
+}
+
+if (!databaseUrl) {
+  throw new Error('DATABASE_URL is required.')
+}
+
+if (!jwtSecret || jwtSecret.length < 32) {
+  throw new Error('JWT_SECRET must be at least 32 characters.')
+}
+
+if (!jwtRefreshSecret || jwtRefreshSecret.length < 32) {
+  throw new Error('JWT_REFRESH_SECRET must be at least 32 characters.')
 }
 
 export const env = Object.freeze({
   nodeEnv: process.env.NODE_ENV || 'development',
   port,
   clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
+  databaseUrl,
+  jwtSecret,
+  jwtRefreshSecret,
+  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '15m',
+  jwtRefreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
+  bcryptRounds: Number.parseInt(process.env.BCRYPT_ROUNDS || '12', 10),
 })

@@ -1,16 +1,14 @@
-import pg from 'pg';
-import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from '@prisma/client';
+import pg from 'pg'
+import { PrismaPg } from '@prisma/adapter-pg'
+import { PrismaClient } from '@prisma/client'
+import { env } from '../config/env.js'
 
-const { Pool } = pg;
+const { Pool } = pg
 
-const connectionString = process.env.DATABASE_URL;
+const pool = new Pool({ connectionString: env.databaseUrl })
+const adapter = new PrismaPg(pool)
 
-// কানেকশন পুল এবং প্রিজমা অ্যাডাপ্টার সেটআপ
-const pool = new Pool({ connectionString });
-const adapter = new PrismaPg(pool);
+const prisma = new PrismaClient({ adapter })
 
-// প্রিজমা ক্লায়েন্ট ইনিশিয়ালাইজ
-const prisma = new PrismaClient({ adapter });
-
-export default prisma;
+export { pool }
+export default prisma
