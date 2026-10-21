@@ -1,6 +1,8 @@
 import cors from 'cors'
+import cookieParser from 'cookie-parser'
 import express from 'express'
 import rateLimit from 'express-rate-limit'
+import helmet from 'helmet'
 import { env } from './config/env.js'
 import {
   errorHandler,
@@ -26,12 +28,23 @@ import adminCmsRouter from './routes/adminCmsRoutes.js'
 import reportRouter from './routes/reportRoutes.js'
 import { requestLogger } from './utils/logger.js'
 import { sendSuccess } from './utils/response.js'
+import { requestContext } from './middlewares/requestContext.js'
 
 const app = express()
 
 app.disable('x-powered-by')
-app.use(cors({ origin: env.clientOrigin }))
-app.use(express.json())
+if (env.trustProxy) app.set('trust proxy', 1)
+app.use(helmet())
+app.use(requestContext)
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin || env.allowedOrigins.includes(origin)) return callback(null, true)
+    return callback(new Error('Origin is not allowed by CORS.'))
+  },
+  credentials: true,
+}))
+app.use(cookieParser())
+app.use(express.json({ limit: env.requestBodyLimit }))
 app.use(express.urlencoded({ extended: true }))
 app.use(requestLogger)
 app.use(

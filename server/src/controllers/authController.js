@@ -10,6 +10,8 @@ import {
 } from '../utils/auth.js'
 import { sendSuccess } from '../utils/response.js'
 import { publicUser } from '../utils/serializers.js'
+import { clearAuthCookies, setAuthCookies } from '../utils/authCookies.js'
+import { recordAudit } from '../utils/audit.js'
 
 function tokens(user) {
   return { accessToken: signAccessToken(user), refreshToken: signRefreshToken(user) }
@@ -21,7 +23,10 @@ export const register = catchAsync(async (request, response) => {
   const user = await prisma.user.create({
     data: { name, email, phone, passwordHash },
   })
-  return sendSuccess(response, { user: publicUser(user), ...tokens(user) }, 201)
+  const tokenPair = tokens(user)
+  setAuthCookies(response, tokenPair)
+  await recordAudit({ userId: user.id, action: 'auth.register', resource: 'User', resourceId: user.id, requestId: request.id })
+  return sendSuccess(response, { user: publicUser(user), ...tokenPair }, 201)
 })
 
 export const login = catchAsync(async (request, response) => {
@@ -29,13 +34,16 @@ export const login = catchAsync(async (request, response) => {
   const user = await prisma.user.findUnique({ where: { email } })
   const valid = user && user.active && await bcrypt.compare(password, user.passwordHash)
   if (!valid) throw new AppError('Invalid email or password.', 401)
-  return sendSuccess(response, { user: publicUser(user), ...tokens(user) })
+  const tokenPair = tokens(user)
+  setAuthCookies(response, tokenPair)
+  await recordAudit({ userId: user.id, action: 'auth.login', resource: 'User', resourceId: user.id, requestId: request.id })
+  return sendSuccess(response, { user: publicUser(user), ...tokenPair })
 })
 
 export const refresh = catchAsync(async (request, response) => {
   let payload
   try {
-    payload = verifyRefreshToken(request.body.refreshToken)
+    payload = verifyRefreshToken(request.body.refreshToken || request.cookies?.refresh_token)
   } catch {
     throw new AppError('Invalid or expired refresh token.', 401)
   }
@@ -44,7 +52,9 @@ export const refresh = catchAsync(async (request, response) => {
   if (!user || !user.active || user.tokenVersion !== payload.version) {
     throw new AppError('Your session is no longer valid.', 401)
   }
-  return sendSuccess(response, tokens(user))
+  const tokenPair = tokens(user)
+  setAuthCookies(response, tokenPair)
+  return sendSuccess(response, tokenPair)
 })
 
 export const me = catchAsync(async (request, response) =>
@@ -56,6 +66,8 @@ export const logout = catchAsync(async (request, response) => {
     where: { id: request.user.id },
     data: { tokenVersion: { increment: 1 } },
   })
+  clearAuthCookies(response)
+  await recordAudit({ userId: request.user.id, action: 'auth.logout', resource: 'User', resourceId: request.user.id, requestId: request.id })
   return sendSuccess(response, { message: 'Logged out successfully.' })
 })
 

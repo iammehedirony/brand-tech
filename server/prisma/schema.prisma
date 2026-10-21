@@ -67,6 +67,8 @@ model User {
   cart         Cart?
   wishlist     WishlistItem[]
   compare      CompareItem[]
+  auditLogs    AuditLog[]
+  idempotencyKeys IdempotencyKey[]
 }
 
 model Address {
@@ -85,6 +87,37 @@ model Address {
   orders     Order[]
 
   @@index([userId])
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int?
+  action    String
+  resource  String?
+  resourceId String?
+  requestId String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([action, createdAt])
+}
+
+model IdempotencyKey {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  key       String
+  orderId   Int      @unique
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
+  @@index([expiresAt])
 }
 
 model Category {
@@ -338,6 +371,7 @@ model Order {
   coupon          Coupon?         @relation(fields: [couponId], references: [id], onDelete: SetNull)
   items           OrderItem[]
   history         OrderStatusHistory[]
+  idempotencyKey IdempotencyKey?
 
   @@index([userId, createdAt])
   @@index([status, createdAt])

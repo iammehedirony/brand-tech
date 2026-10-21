@@ -1,8 +1,12 @@
 import morgan from 'morgan'
 
 function write(level, message, metadata) {
-  const suffix = metadata ? ` ${JSON.stringify(metadata)}` : ''
-  const output = `[${new Date().toISOString()}] ${message}${suffix}`
+  const output = JSON.stringify({
+    timestamp: new Date().toISOString(),
+    level,
+    message,
+    ...metadata,
+  })
 
   if (level === 'error') {
     console.error(output)

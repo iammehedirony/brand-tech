@@ -51,8 +51,20 @@ export async function previewCheckout(userId, input) {
   }
 }
 
-export async function createOrder(userId, input) {
+export async function createOrder(userId, input, options = {}) {
   return prisma.$transaction(async (transaction) => {
+    if (options.idempotencyKey) {
+      const existing = await transaction.idempotencyKey.findUnique({
+        where: { userId_key: { userId, key: options.idempotencyKey } },
+        include: { order: true },
+      })
+      if (existing && existing.expiresAt > new Date()) {
+        return { order: existing.order, created: false }
+      }
+      if (existing) {
+        await transaction.idempotencyKey.delete({ where: { id: existing.id } })
+      }
+    }
     const items = await resolveItems(userId, input.items, transaction)
     const address = await assertAddress(userId, input.shipping.addressId, transaction)
     const coupon = await resolveCoupon(input.couponCode, items, userId, transaction)
@@ -107,12 +119,23 @@ export async function createOrder(userId, input) {
       include: orderInclude,
     })
 
+    if (options.idempotencyKey) {
+      await transaction.idempotencyKey.create({
+        data: {
+          userId,
+          key: options.idempotencyKey,
+          orderId: order.id,
+          expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+        },
+      })
+    }
+
     if (!input.items) {
       await transaction.cartItem.deleteMany({
         where: { cart: { userId } },
       })
     }
-    return order
+    return { order, created: true }
   })
 }
 

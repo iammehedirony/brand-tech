@@ -5,11 +5,14 @@ import { verifyAccessToken } from '../utils/auth.js'
 export async function authenticate(request, _response, next) {
   try {
     const header = request.headers.authorization
-    if (!header?.startsWith('Bearer ')) {
+    const token = header?.startsWith('Bearer ')
+      ? header.slice(7)
+      : request.cookies?.access_token
+    if (!token) {
       throw new AppError('Authentication required.', 401)
     }
 
-    const payload = verifyAccessToken(header.slice(7))
+    const payload = verifyAccessToken(token)
     if (payload.type !== 'access') throw new AppError('Invalid access token.', 401)
 
     const user = await prisma.user.findUnique({ where: { id: Number(payload.sub) } })

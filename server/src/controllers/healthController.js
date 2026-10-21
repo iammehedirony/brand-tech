@@ -14,3 +14,12 @@ async function healthHandler(_request, response) {
 }
 
 export const getHealth = catchAsync(healthHandler)
+
+export const getReadiness = catchAsync(async (_request, response) => {
+  await prisma.$queryRaw`SELECT 1`
+  return sendSuccess(response, {
+    status: 'ready',
+    database: 'ok',
+    timestamp: new Date().toISOString(),
+  })
+})

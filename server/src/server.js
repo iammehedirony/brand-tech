@@ -8,7 +8,14 @@ const server = app.listen(env.port, () => {
   )
 })
 
+server.requestTimeout = 30_000
+server.headersTimeout = 35_000
+server.keepAliveTimeout = 5_000
+
+let shuttingDown = false
 function shutdown(signal) {
+  if (shuttingDown) return
+  shuttingDown = true
   console.log(`${signal} received. Shutting down server...`)
 
   server.close((error) => {
@@ -26,6 +33,16 @@ function shutdown(signal) {
       })
   })
 }
+
+process.on('uncaughtException', (error) => {
+  console.error('Uncaught exception. Shutting down.', error)
+  shutdown('uncaughtException')
+})
+
+process.on('unhandledRejection', (error) => {
+  console.error('Unhandled rejection. Shutting down.', error)
+  shutdown('unhandledRejection')
+})
 
 process.on('SIGINT', () => shutdown('SIGINT'))
 process.on('SIGTERM', () => shutdown('SIGTERM'))

@@ -9,7 +9,7 @@ export function notFoundHandler(request, response) {
   )
 }
 
-export function errorHandler(error, _request, response, _next) {
+export function errorHandler(error, request, response, _next) {
   const statusCode =
     error.statusCode ||
     (error.type === 'entity.parse.failed' ||
@@ -18,17 +18,21 @@ export function errorHandler(error, _request, response, _next) {
       ? 400
       : error.code === 'P2002'
         ? 409
-        : 500)
+        : error.code === 'P2025'
+          ? 404
+          : 500)
   const message =
     error.code === 'LIMIT_FILE_SIZE'
       ? 'Image file size must not exceed 5 MB.'
       : error.name === 'MulterError'
         ? error.message
         : error.code === 'P2002'
-      ? 'A record with that unique value already exists.'
-      : statusCode >= 500
-        ? 'Internal server error.'
-        : error.message
+          ? 'A record with that unique value already exists.'
+        : error.code === 'P2025'
+          ? 'The requested record was not found.'
+          : statusCode >= 500
+            ? 'Internal server error.'
+            : error.message
 
   logger.error(error.message, {
     name: error.name,
@@ -38,5 +42,6 @@ export function errorHandler(error, _request, response, _next) {
 
   const details = statusCode < 500 ? error.details : undefined
 
+  response.setHeader('x-request-id', request.id || 'unknown')
   return sendError(response, message, statusCode, details)
 }
