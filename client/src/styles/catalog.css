@@ -156,60 +156,121 @@
   font-size: 13px;
 }
 
-.bt-store-hero {
-  display: grid;
-  grid-template-columns: 1.2fr 1fr;
-  gap: 20px;
-  align-items: center;
+.bt-hero-carousel {
+  position: relative;
   margin: 2px 0 18px;
-  padding: 44px 40px;
   overflow: hidden;
   border: 1px solid var(--bt-border);
-  border-radius: 28px;
-  color: #fff;
+  border-radius: 24px;
   background:
-    radial-gradient(900px 400px at 85% 40%, rgba(255, 106, 0, 0.27), transparent 60%),
-    linear-gradient(120deg, #0a0a0d, #1c1c1e);
+    radial-gradient(900px 400px at 85% 30%, rgba(35, 99, 214, 0.34), transparent 62%),
+    linear-gradient(120deg, #0a1530, #16438d);
   box-shadow:
     0 20px 60px rgba(0, 0, 0, 0.45),
     inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(14px);
+  isolation: isolate;
 }
 
-.bt-hero-copy h1 {
-  margin: 0 0 12px;
-  font-size: clamp(28px, 4.2vw, 48px);
-  font-weight: 800;
-  letter-spacing: -1px;
-  line-height: 1.1;
+.bt-hero-carousel:focus-visible {
+  outline-offset: 3px;
 }
 
-.bt-hero-copy p {
-  max-width: 460px;
-  margin: 0 0 22px;
-  color: #bbb;
+.bt-hero-viewport {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1240 / 500;
+  touch-action: pan-y;
+  transition: transform 0.18s ease;
 }
 
-.bt-hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
+.bt-hero-slide {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.55s ease,
+    visibility 0.55s ease;
+}
+
+.bt-hero-slide.is-active {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.bt-hero-link {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.bt-hero-link img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.bt-hero-arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 3;
+  display: grid;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  border-radius: 50%;
+  color: #15171d;
+  background: rgba(255, 255, 255, 0.93);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.24);
+  transform: translateY(-50%);
+  transition:
+    background 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.18s ease;
+}
+
+.bt-hero-arrow:hover {
+  background: #fff;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.32);
+  transform: translateY(-50%) scale(1.06);
+}
+
+.bt-hero-arrow.is-previous {
+  left: 16px;
+}
+
+.bt-hero-arrow.is-next {
+  right: 16px;
 }
 
 .bt-hero-dots {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  z-index: 3;
   display: flex;
-  gap: 6px;
-  margin-top: 16px;
+  gap: 7px;
+  padding: 7px 10px;
+  border-radius: 999px;
+  background: rgba(10, 15, 28, 0.36);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transform: translateX(-50%);
 }
 
 .bt-hero-dots button {
-  width: 9px;
-  height: 9px;
+  width: 8px;
+  height: 8px;
   padding: 0;
   border: 0;
   border-radius: 99px;
-  background: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.5);
   transition:
     width 0.3s ease,
     background 0.3s ease;
@@ -217,82 +278,62 @@
 
 .bt-hero-dots button.is-active {
   width: 26px;
-  background: var(--bt-primary);
+  background: #fff;
 }
 
-.bt-store-rig {
-  position: relative;
+.bt-hero-state {
   display: grid;
-  height: 230px;
-  place-items: center;
-}
-
-.bt-hero-logo {
-  max-width: 100%;
-  max-height: 230px;
-  object-fit: contain;
-  animation: flt 4s ease-in-out infinite;
-}
-
-.bt-tower {
-  position: relative;
-  width: 120px;
-  height: 210px;
-  border: 2px solid #3a3a3d;
-  border-radius: 10px;
-  background: linear-gradient(160deg, #2a2a2d, #0f0f10);
-  box-shadow: 0 0 50px rgba(255, 106, 0, 0.33);
-}
-
-.bt-tower::before {
-  position: absolute;
-  inset: 14px 14px 70px;
-  border-radius: 6px;
-  content: '';
-  opacity: 0.85;
-  background: repeating-linear-gradient(
-    90deg,
-    #ff6a00 0 4px,
-    transparent 4px 12px
-  );
-}
-
-.bt-tower::after {
-  position: absolute;
-  right: 14px;
-  bottom: 16px;
-  left: 14px;
-  height: 36px;
-  border-radius: 6px;
-  content: '';
-  background: linear-gradient(90deg, #ff6a00, #ffb066);
-}
-
-.bt-hero-badge {
-  position: absolute;
-  top: 0;
-  right: 6%;
-  display: grid;
-  width: 86px;
-  height: 86px;
-  place-items: center;
-  border-radius: 99px;
+  min-height: clamp(220px, 40vw, 500px);
+  place-content: center;
+  justify-items: center;
+  gap: 9px;
+  padding: 30px;
   color: #fff;
   text-align: center;
-  font-weight: 800;
-  line-height: 1.05;
-  background: var(--bt-primary);
-  transform: rotate(10deg);
+  background:
+    radial-gradient(700px 320px at 80% 20%, rgba(35, 99, 214, 0.42), transparent 62%),
+    linear-gradient(120deg, #0a1530, #16438d);
 }
 
-.bt-hero-badge b {
-  display: block;
-  font-size: 24px;
+.bt-hero-state-icon {
+  display: grid;
+  width: 50px;
+  height: 50px;
+  place-items: center;
+  margin-bottom: 2px;
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.14);
 }
 
-.bt-hero-badge span {
-  font-size: 10px;
-  font-weight: 600;
+.bt-hero-state h2 {
+  font-size: clamp(20px, 2.6vw, 27px);
+  font-weight: 700;
+  letter-spacing: -0.3px;
+}
+
+.bt-hero-state p {
+  max-width: 440px;
+  color: rgba(255, 255, 255, 0.76);
+  font-size: 13px;
+}
+
+.bt-hero-state .bt-button {
+  margin-top: 8px;
+}
+
+.bt-hero-skeleton {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1240 / 500;
+  background: linear-gradient(
+    100deg,
+    #16233c 25%,
+    #22365a 37%,
+    #16233c 63%
+  );
+  background-size: 400% 100%;
+  animation: shim 1.4s ease infinite;
 }
 
 .bt-category-grid {
@@ -1318,17 +1359,13 @@
 }
 
 @media (max-width: 960px) {
-  .bt-store-rig {
-    display: none;
-  }
-
-  .bt-store-hero,
   .bt-promo-grid {
     grid-template-columns: 1fr;
   }
 
-  .bt-store-hero {
-    padding: 30px 22px;
+  .bt-hero-viewport,
+  .bt-hero-skeleton {
+    aspect-ratio: 2 / 1;
   }
 
   .bt-category-grid {
@@ -1365,19 +1402,37 @@
     font-size: 17px;
   }
 
-  .bt-store-hero {
+  .bt-hero-carousel {
     margin: 2px 0 12px;
+    border-radius: 18px;
+  }
+
+  .bt-hero-viewport,
+  .bt-hero-skeleton {
+    aspect-ratio: 16 / 10;
+  }
+
+  .bt-hero-arrow {
+    width: 36px;
+    height: 36px;
+  }
+
+  .bt-hero-arrow.is-previous {
+    left: 8px;
+  }
+
+  .bt-hero-arrow.is-next {
+    right: 8px;
+  }
+
+  .bt-hero-dots {
+    bottom: 9px;
+    padding: 6px 9px;
+  }
+
+  .bt-hero-state {
+    min-height: 230px;
     padding: 24px 18px;
-    border-radius: 20px;
-  }
-
-  .bt-hero-copy h1 {
-    font-size: clamp(26px, 8vw, 36px);
-    letter-spacing: -0.7px;
-  }
-
-  .bt-hero-actions {
-    gap: 6px;
   }
 
   .bt-button {

@@ -43,7 +43,7 @@ function AccountAuth({ redirect }) {
       if (mode === 'signup') {
         await signUp({ name, email, password })
       } else {
-        await signIn(email, password)
+        await signIn({ email, password })
       }
       navigate(safeRedirect(redirect), { replace: true })
     } catch (authError) {

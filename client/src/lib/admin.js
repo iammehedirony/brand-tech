@@ -123,6 +123,21 @@ export function uniqueOptions(values) {
   return [...new Set(values.filter(Boolean))]
 }
 
+export const PRODUCT_PART_OPTIONS = [
+  { value: '', label: 'None' },
+  { value: 'CPU', label: 'CPU' },
+  { value: 'COOLER', label: 'CPU Cooler' },
+  { value: 'MOTHERBOARD', label: 'Motherboard' },
+  { value: 'MEMORY', label: 'Memory / RAM' },
+  { value: 'STORAGE', label: 'Storage' },
+  { value: 'GPU', label: 'Graphics Card / GPU' },
+  { value: 'PSU', label: 'Power Supply' },
+  { value: 'CASE', label: 'PC Case' },
+  { value: 'MONITOR', label: 'Monitor' },
+  { value: 'PERIPHERAL', label: 'Peripheral' },
+  { value: 'OTHER', label: 'Other' },
+]
+
 function baseFields() {
   return [
     { key: 'name', label: 'Name', required: true, placeholder: 'Display name' },
@@ -135,7 +150,6 @@ export function getFields(section, db) {
   const categories = optionNames(db.categories)
   const brands = optionNames(db.brands)
   const tags = optionNames(db.tags)
-  const parts = optionNames(db.builder)
   const products = (db.products || []).map((product) => ({
     value: product.id,
     label: product.name,
@@ -159,7 +173,7 @@ export function getFields(section, db) {
         required: true,
       },
       { key: 'brand', label: 'Brand', type: 'select', options: ['', ...brands] },
-      { key: 'part', label: 'PC Builder part', type: 'select', options: ['', ...parts] },
+      { key: 'part', label: 'PC Builder part', type: 'select', options: PRODUCT_PART_OPTIONS },
       { key: 'icon', label: 'Fallback icon', type: 'select', options: ICON_OPTIONS, defaultValue: 'pc' },
       { key: 'price', label: 'Selling price (৳)', type: 'number', required: true },
       { key: 'old', label: 'Compare-at price (৳)', type: 'number', defaultValue: 0 },
@@ -207,6 +221,7 @@ export function getFields(section, db) {
     return [
       { key: 'name', label: 'Category name', required: true },
       { key: 'icon', label: 'Icon', type: 'select', options: ICON_OPTIONS, defaultValue: 'pc' },
+      { key: 'logo', label: 'Category image', type: 'image', wide: true },
     ]
   }
 

@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { useCart } from '../../hooks/useCart'
+import { useAuth } from '../../hooks/queries/useAuth'
+import { useAdminProducts } from '../../hooks/queries/useAdminResources'
 import { useCatalogQuery } from '../../hooks/queries/useCatalogQuery'
 import {
   getFields,
@@ -106,44 +107,71 @@ function builderPart(value) {
   return map[value] || value || 'OTHER'
 }
 
-function taxonomyPayload(record) {
-  return {
-    name: record.name,
-    slug: record.slug || slugify(record.name),
-    description: record.description || null,
-    active: record.active !== false,
+const REMOTE_IMAGE = /^https?:\/\//i
+
+function dataUrlToFile(dataUrl, filename) {
+  const [header, encoded] = String(dataUrl).split(',')
+  const mime = header.match(/data:(.*?)(;|$)/)?.[1] || 'image/webp'
+  const binary = atob(encoded || '')
+  const bytes = new Uint8Array(binary.length)
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index)
   }
+  return new File([bytes], filename, { type: mime })
 }
 
-function productPayload(record, db) {
+function taxonomyFormData(record, section, files = {}) {
+  const formData = new FormData()
+  formData.append('name', record.name || '')
+  formData.append('slug', record.slug || slugify(record.name))
+  formData.append('active', String(record.active !== false))
+  if (section !== 'brands') {
+    formData.append('description', record.description || '')
+  }
+  if (files.logo) formData.append('image', files.logo)
+  return formData
+}
+
+function productFormData(record, db) {
   const category = (db.categories || []).find((item) => item.name === record.cat)
   const brand = (db.brands || []).find((item) => item.name === record.brand)
   const tags = (db.tags || []).filter((item) => item.name === record.tag)
-  const images = (Array.isArray(record.images) ? record.images : [])
-    .filter((url) => /^https?:\/\//.test(String(url)))
+  const allImages = Array.isArray(record.images) ? record.images : []
+  const existingImages = allImages
+    .filter((url) => REMOTE_IMAGE.test(String(url)))
     .map((url, index) => ({ url, altText: record.name || null, sortOrder: index }))
-  const payload = {
-    name: record.name,
-    slug: record.slug || slugify(record.name),
-    code: record.code || `BT-${Date.now().toString().slice(-6)}`,
-    description: record.desc || record.description || null,
-    features: record.features || null,
-    price: Number(record.price) || 0,
-    compareAtPrice: Number(record.old) || null,
-    stock: Math.max(0, Number(record.stock) || 0),
-    active: record.active !== false,
-    part: builderPart(record.part),
-    specifications: record.specs || null,
-    warranty: record.warranty || null,
-    categoryId: category?.id || null,
-    brandId: brand?.id || null,
-    images,
-    tagIds: tags.map((tag) => tag.id),
+  const newImages = allImages.filter((url) => String(url).startsWith('data:'))
+
+  const formData = new FormData()
+  const append = (key, value) => {
+    if (value === undefined || value === null || value === '') return
+    formData.append(key, String(value))
   }
-  if (record.id && Array.isArray(record.images) && record.images.length && !images.length) {
-    delete payload.images
+
+  append('name', record.name)
+  append('slug', record.slug || slugify(record.name))
+  append('code', record.code || `BT-${Date.now().toString().slice(-6)}`)
+  append('description', record.desc || record.description)
+  append('features', record.features)
+  append('price', Number(record.price) || 0)
+  formData.append('compareAtPrice', Number(record.old) > 0 ? String(Number(record.old)) : '')
+  append('stock', Math.max(0, Number(record.stock) || 0))
+  append('active', record.active !== false)
+  append('part', builderPart(record.part))
+  if (typeof record.specs === 'string') {
+    if (record.specs.trim()) append('specifications', record.specs)
+  } else if (record.specs && Object.keys(record.specs).length) {
+    append('specifications', JSON.stringify(record.specs))
   }
-  return payload
+  append('warranty', record.warranty)
+  append('categoryId', category?.id ?? '')
+  append('brandId', brand?.id ?? '')
+  formData.append('existingImages', JSON.stringify(existingImages))
+  formData.append('tagIds', JSON.stringify(tags.map((tag) => tag.id)))
+  newImages.forEach((dataUrl, index) => {
+    formData.append('images', dataUrlToFile(dataUrl, `product-${Date.now()}-${index}.webp`))
+  })
+  return formData
 }
 
 function collectionFor(section) {
@@ -575,15 +603,20 @@ function columnsFor(section, db, settings) {
 
 export default function AdminCollection({ section }) {
   const { db } = useCatalogQuery()
-  const { currentUser } = useCart()
+  const adminProducts = useAdminProducts()
+  const viewDb = useMemo(
+    () => (adminProducts.data ? { ...db, products: adminProducts.data } : db),
+    [db, adminProducts.data],
+  )
+  const { currentUser } = useAuth()
   const { notify } = useOutletContext()
   const queryClient = useQueryClient()
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState(null)
   const [formOpen, setFormOpen] = useState(false)
 
-  const rows = useMemo(() => sortRows(rowsFor(section, db), section), [db, section])
-  const columns = useMemo(() => columnsFor(section, db, db.settings), [db, section])
+  const rows = useMemo(() => sortRows(rowsFor(section, viewDb), section), [section, viewDb])
+  const columns = useMemo(() => columnsFor(section, viewDb, viewDb.settings), [section, viewDb])
   const label = moduleLabel(section)
   const singular = SINGULAR[section] || section
 
@@ -593,11 +626,11 @@ export default function AdminCollection({ section }) {
     return rows.filter((row) => {
       const extra =
         section === 'reviews' || section === 'questions' || section === 'serials'
-          ? productName(db, row.pid)
+          ? productName(viewDb, row.pid)
           : ''
       return `${JSON.stringify(row)} ${extra}`.toLowerCase().includes(term)
     })
-  }, [db, query, rows, section])
+  }, [query, rows, section, viewDb])
 
   function openNew() {
     setEditing(null)
@@ -609,7 +642,7 @@ export default function AdminCollection({ section }) {
     setFormOpen(true)
   }
 
-  async function saveRecord(record) {
+  async function saveRecord(record, files = {}) {
     const email = String(record.email || '').trim().toLowerCase()
     if (collectionFor(section) === 'users' && email) {
       const duplicate = (db.users || []).some(
@@ -622,26 +655,29 @@ export default function AdminCollection({ section }) {
 
     if (backendSections.has(section)) {
       if (section === 'products') {
-        const payload = productPayload(record, db)
-        if (record.id) await updateAdminProduct({ id: record.id, ...payload })
-        else await createAdminProduct(payload)
-      } else if (section === 'categories') {
-        if (record.id) await updateAdminCategory({ id: record.id, ...taxonomyPayload(record) })
-        else await createAdminCategory(taxonomyPayload(record))
-      } else if (section === 'brands') {
-        if (record.id) await updateAdminBrand({ id: record.id, ...taxonomyPayload(record) })
-        else await createAdminBrand(taxonomyPayload(record))
+        const formData = productFormData(record, viewDb)
+        if (record.id) await updateAdminProduct({ id: record.id, formData })
+        else await createAdminProduct(formData)
+      } else if (section === 'categories' || section === 'brands') {
+        const formData = taxonomyFormData(record, section, files)
+        if (record.id) {
+          if (section === 'categories') await updateAdminCategory({ id: record.id, formData })
+          else await updateAdminBrand({ id: record.id, formData })
+        } else if (section === 'categories') {
+          await createAdminCategory(formData)
+        } else {
+          await createAdminBrand(formData)
+        }
       } else if (section === 'banners') {
         const payload = {
           title: record.title,
-          imageUrl: record.logo || record.imageUrl,
           linkUrl: record.link || record.linkUrl || null,
           active: record.active !== false,
           sortOrder: Number(record.order) || 0,
         }
-        if (!payload.imageUrl) throw new Error('A banner image URL is required. Upload media first.')
-        if (record.id) await updateAdminBanner({ id: record.id, ...payload })
-        else await createAdminBanner(payload)
+        if (!record.id && !files.logo) throw new Error('A banner image is required.')
+        if (record.id) await updateAdminBanner({ id: record.id, file: files.logo, ...payload })
+        else await createAdminBanner({ file: files.logo, ...payload })
       } else if (section === 'faqs') {
         const payload = {
           question: record.q || record.question,
@@ -707,6 +743,7 @@ export default function AdminCollection({ section }) {
         else await createAdminCoupon(payload)
       }
       await queryClient.invalidateQueries({ queryKey: queryKeys.catalog.snapshot })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.admin.products })
       await queryClient.invalidateQueries({ queryKey: queryKeys.admin.orders })
       await queryClient.invalidateQueries({ queryKey: queryKeys.admin.summary })
       await queryClient.invalidateQueries({ queryKey: queryKeys.cms.home })
@@ -739,6 +776,7 @@ export default function AdminCollection({ section }) {
       else if (section === 'coupons') await deleteAdminCoupon(row.id)
       else throw new Error(`Deleting ${singular} is not supported by the backend.`)
       await queryClient.invalidateQueries({ queryKey: queryKeys.catalog.snapshot })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.admin.products })
       await queryClient.invalidateQueries({ queryKey: queryKeys.cms.home })
         notify(`${name} deleted on the server.`)
         return
@@ -760,6 +798,7 @@ export default function AdminCollection({ section }) {
       else if (section === 'brands') await updateAdminBrand({ id: row.id, active: row.active === false })
       else throw new Error(`Publishing ${singular} is not supported by the backend.`)
       await queryClient.invalidateQueries({ queryKey: queryKeys.catalog.snapshot })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.admin.products })
       await queryClient.invalidateQueries({ queryKey: queryKeys.cms.home })
         notify(row.active === false ? 'Published on the storefront.' : 'Hidden from the storefront.')
         return
@@ -770,7 +809,7 @@ export default function AdminCollection({ section }) {
     }
   }
 
-  const canToggle = section !== 'orders' && getFields(section, db).some((field) => field.key === 'active')
+  const canToggle = section !== 'orders' && getFields(section, viewDb).some((field) => field.key === 'active')
 
   return (
     <>
@@ -859,7 +898,7 @@ export default function AdminCollection({ section }) {
         <AdminForm
           section={section}
           record={editing}
-          db={db}
+          db={viewDb}
           onClose={() => setFormOpen(false)}
           onSave={saveRecord}
           title={`${editing ? 'Edit' : 'Add'} ${singular}`}

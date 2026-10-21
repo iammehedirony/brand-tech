@@ -14,7 +14,6 @@ import userRouter from './routes/userRoutes.js'
 import adminUserRouter from './routes/adminUserRoutes.js'
 import catalogRouter from './routes/catalogRoutes.js'
 import adminCatalogRouter from './routes/adminCatalogRoutes.js'
-import mediaRouter from './routes/mediaRoutes.js'
 import builderRouter from './routes/builderRoutes.js'
 import commerceRouter from './routes/commerceRoutes.js'
 import pricingRouter from './routes/pricingRoutes.js'
@@ -75,7 +74,6 @@ app.use('/api/v1', feedbackRouter)
 app.use('/api/v1', cmsRouter)
 app.use('/api/v1', catalogRouter)
 app.use('/api/v1/admin', adminCatalogRouter)
-app.use('/api/v1/admin/media', mediaRouter)
 app.use('/api/v1', pricingRouter)
 app.use('/api/v1', builderRouter)
 app.use('/api/v1', commerceRouter)

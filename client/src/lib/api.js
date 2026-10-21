@@ -30,6 +30,7 @@ function formatApiError(error) {
     details: responseError?.details,
     status: error.response?.status,
   }
+  error.message = error.apiError.message
 
   return error
 }

@@ -63,21 +63,31 @@ export async function fetchBrand(slug) {
 }
 
 export async function fetchCatalogSnapshot() {
-  const [categoriesResponse, productsResponse, brandsResponse, tagsResponse] =
+  const [categoriesResponse, productsResponse, brandsResponse, tagsResponse, homeResponse] =
     await Promise.all([
       api.get('/categories'),
       api.get('/products', { params: { page: 1, limit: 100 } }),
       api.get('/brands'),
       api.get('/tags'),
+      api.get('/home'),
     ])
+  const home = homeResponse.data.data || {}
 
   return {
     categories: arrayOrEmpty(categoriesResponse.data.data?.categories),
     products: normalizeProducts(productsResponse.data.data?.products),
     brands: arrayOrEmpty(brandsResponse.data.data?.brands),
     tags: arrayOrEmpty(tagsResponse.data.data?.tags),
-    banners: [],
-    sections: [],
+    banners: arrayOrEmpty(home.banners).map((banner) => ({
+      ...banner,
+      image: banner.image || banner.imageUrl,
+      link: banner.link || banner.linkUrl,
+      order: banner.order ?? banner.sortOrder,
+    })),
+    sections: arrayOrEmpty(home.sections).map((section) => ({
+      ...section,
+      order: section.order ?? section.sortOrder,
+    })),
     reviews: [],
     testimonials: [],
     faqs: [],

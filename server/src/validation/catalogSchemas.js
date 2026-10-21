@@ -16,6 +16,62 @@ const productPart = z.enum([
 
 const optionalText = (max) => z.string().trim().max(max).nullable().optional()
 
+const formBoolean = z.preprocess(
+  (value) => (typeof value === 'string' ? value === 'true' : value),
+  z.boolean(),
+)
+
+const formJson = (schema) =>
+  z.preprocess((value) => {
+    if (typeof value !== 'string') return value
+    const text = value.trim()
+    if (!text) return []
+    try {
+      return JSON.parse(text)
+    } catch {
+      return value
+    }
+  }, schema)
+
+const optionalRelationId = z.preprocess(
+  (value) => (value === '' ? null : value),
+  z.union([z.coerce.number().int().positive(), z.null()]).optional(),
+)
+
+const optionalNumber = z.preprocess(
+  (value) => (value === '' ? null : value),
+  z.union([z.coerce.number().nonnegative(), z.null()]).optional(),
+)
+
+const productImageSchema = z.object({
+  url: z.string().url(),
+  altText: optionalText(255),
+  sortOrder: z.coerce.number().int().nonnegative().default(0),
+})
+
+const productFields = {
+  name: z.string().trim().min(2).max(255),
+  slug: z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  code: z.string().trim().min(2).max(100),
+  description: optionalText(10000),
+  features: optionalText(10000),
+  price: z.coerce.number().nonnegative(),
+  compareAtPrice: optionalNumber,
+  stock: z.coerce.number().int().nonnegative(),
+  active: formBoolean,
+  part: productPart,
+  specifications: z.union([
+    z.string().trim().max(10000),
+    z.record(z.string(), z.unknown()),
+  ]).nullable().optional(),
+  warranty: optionalText(255),
+  categoryId: optionalRelationId,
+  brandId: optionalRelationId,
+  images: formJson(z.array(productImageSchema).max(30)),
+  existingImages: formJson(z.array(productImageSchema).max(30)).optional(),
+  tagIds: formJson(z.array(z.coerce.number().int().positive()).max(50)),
+}
+
 export const productIdSchema = z.object({
   id: z.coerce.number().int().positive(),
 })
@@ -36,44 +92,47 @@ export const productQuerySchema = z.object({
   { message: 'minPrice cannot be greater than maxPrice.', path: ['minPrice'] },
 )
 
-export const productCreateSchema = z.object({
-  name: z.string().trim().min(2).max(255),
-  slug: z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
-  code: z.string().trim().min(2).max(100),
-  description: optionalText(10000),
-  features: optionalText(10000),
-  price: z.coerce.number().nonnegative(),
-  compareAtPrice: z.coerce.number().nonnegative().nullable().optional(),
-  stock: z.coerce.number().int().nonnegative().default(0),
-  active: z.boolean().default(true),
-  part: productPart.default('OTHER'),
-  specifications: z.record(z.string(), z.unknown()).nullable().optional(),
-  warranty: optionalText(255),
-  categoryId: z.coerce.number().int().positive().nullable().optional(),
-  brandId: z.coerce.number().int().positive().nullable().optional(),
-  images: z.array(z.object({
-    url: z.string().url(),
-    altText: optionalText(255),
-    sortOrder: z.coerce.number().int().nonnegative().default(0),
-  })).max(30).default([]),
-  tagIds: z.array(z.coerce.number().int().positive()).max(50).default([]),
+export const productCreateSchema = z.object(productFields).extend({
+  stock: productFields.stock.default(0),
+  active: productFields.active.default(true),
+  part: productFields.part.default('OTHER'),
+  images: productFields.images.default([]),
+  tagIds: productFields.tagIds.default([]),
 })
 
-export const productUpdateSchema = productCreateSchema.partial().refine(
+export const productUpdateSchema = z.object(productFields).partial().refine(
   (value) => Object.keys(value).length > 0,
   'At least one field is required.',
 )
 
-export const statusSchema = z.object({ active: z.boolean() })
+export const statusSchema = z.object({ active: formBoolean })
 
-export const taxonomyCreateSchema = z.object({
+const taxonomyFields = {
   name: z.string().trim().min(2).max(100),
   slug: z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  active: formBoolean,
+}
+
+const categoryCreateSchema = z.object({
+  ...taxonomyFields,
   description: optionalText(1000),
-  active: z.boolean().default(true),
+  active: taxonomyFields.active.default(true),
 })
 
-export const taxonomyUpdateSchema = taxonomyCreateSchema.partial().refine(
+export const taxonomyCreateSchema = categoryCreateSchema
+export const taxonomyUpdateSchema = z.object({
+  ...taxonomyFields,
+  description: optionalText(1000),
+}).partial().refine(
+  (value) => Object.keys(value).length > 0,
+  'At least one field is required.',
+)
+
+export const brandCreateSchema = z.object(taxonomyFields).extend({
+  active: taxonomyFields.active.default(true),
+})
+
+export const brandUpdateSchema = z.object(taxonomyFields).partial().refine(
   (value) => Object.keys(value).length > 0,
   'At least one field is required.',
 )

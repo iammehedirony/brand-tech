@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useOutletContext } from 'react-router-dom'
-import { useCart } from '../../hooks/useCart'
+import { useAuth } from '../../hooks/queries/useAuth'
 import { useCatalogQuery } from '../../hooks/queries/useCatalogQuery'
 import { useAdminReports } from '../../hooks/queries/useAdminResources'
 import {
@@ -84,9 +84,11 @@ export function AdminInventory() {
   async function save() {
     if (!changed.length) return
     try {
-      await Promise.all(changed.map(([id, value]) =>
-        updateAdminProduct({ id, stock: Math.max(0, Number(value) || 0) }),
-      ))
+      await Promise.all(changed.map(([id, value]) => {
+        const formData = new FormData()
+        formData.append('stock', String(Math.max(0, Number(value) || 0)))
+        return updateAdminProduct({ id, formData })
+      }))
       await queryClient.invalidateQueries({ queryKey: queryKeys.catalog.snapshot })
       setEdits({})
       notify(`Stock saved for ${changed.length} product${changed.length === 1 ? '' : 's'}.`)
@@ -490,7 +492,7 @@ function SettingField({ field, value, onChange }) {
 
 export function AdminSettings() {
   const { db, updateDb } = useCatalogQuery()
-  const { currentUser } = useCart()
+  const { currentUser } = useAuth()
   const { notify } = useOutletContext()
   const [form, setForm] = useState({ ...db.settings })
   const [error, setError] = useState('')
@@ -613,7 +615,7 @@ const HOME_LAYOUT_OPTIONS = {
 
 export function AdminHomepage() {
   const { db, updateDb } = useCatalogQuery()
-  const { currentUser } = useCart()
+  const { currentUser } = useAuth()
   const { notify } = useOutletContext()
   const [form, setForm] = useState({
     heroLayout: db.settings?.heroLayout || 'classic',
@@ -786,7 +788,7 @@ export function AdminHomepage() {
 
 export function AdminMedia() {
   const { db, updateDb } = useCatalogQuery()
-  const { currentUser } = useCart()
+  const { currentUser } = useAuth()
   const { notify } = useOutletContext()
   const [busy, setBusy] = useState(false)
   const [query, setQuery] = useState('')
@@ -875,7 +877,7 @@ export function AdminMedia() {
 
 export function AdminBackup() {
   const { db, replaceDb } = useCatalogQuery()
-  const { currentUser } = useCart()
+  const { currentUser } = useAuth()
   const { notify } = useOutletContext()
   const inputRef = useRef(null)
   const [preview, setPreview] = useState(null)

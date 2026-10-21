@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { useCart } from '../../hooks/useCart'
 import { useAuth } from '../../hooks/queries/useAuth'
+import { useAuthMutations } from '../../hooks/mutations/useAuthMutations'
 import { useCatalogQuery } from '../../hooks/queries/useCatalogQuery'
 import {
   ADMIN_NAV,
@@ -14,7 +14,7 @@ import Icon from '../ui/Icon'
 import '../../styles/admin.css'
 
 function AdminLogin({ customer }) {
-  const { signIn, signOut } = useCart()
+  const { signIn, signOut } = useAuthMutations()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -25,7 +25,7 @@ function AdminLogin({ customer }) {
     setError('')
     setBusy(true)
     try {
-      const user = await signIn(email, password)
+      const user = await signIn({ email, password })
       if (!isStaff(user)) {
         signOut()
         throw new Error('This account is a customer account. Staff access is required.')
@@ -153,7 +153,7 @@ function Denied({ user, signOut }) {
 }
 
 export default function AdminShell() {
-  const { signOut } = useCart()
+  const { signOut } = useAuthMutations()
   const { currentUser, isLoading } = useAuth()
   const { db } = useCatalogQuery()
   const location = useLocation()

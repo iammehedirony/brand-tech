@@ -1,8 +1,18 @@
 import { api } from '../api'
+import { normalizeProduct } from './catalogService'
 
 async function data(request) {
   const response = await request
   return response.data.data
+}
+
+function arrayOrEmpty(value) {
+  return Array.isArray(value) ? value : []
+}
+
+export async function listAdminProducts() {
+  const payload = await data(api.get('/admin/products'))
+  return arrayOrEmpty(payload?.products).map(normalizeProduct).filter(Boolean)
 }
 
 export const getAdminSummary = () => data(api.get('/admin/dashboard/summary'))
@@ -18,25 +28,63 @@ export const getAdminUser = (id) => data(api.get(`/admin/users/${id}`))
 export const updateAdminUserStatus = ({ id, active }) =>
   data(api.patch(`/admin/users/${id}/status`, { active }))
 
-export const createAdminProduct = (payload) => data(api.post('/admin/products', payload))
-export const updateAdminProduct = ({ id, ...payload }) =>
-  data(api.patch(`/admin/products/${id}`, payload))
+function toFormData(payload) {
+  const formData = new FormData()
+  Object.entries(payload).forEach(([key, value]) => {
+    if (value !== undefined && value !== null) formData.append(key, String(value))
+  })
+  return formData
+}
+
+export const createAdminProduct = (formData) => data(api.post('/admin/products', formData))
+export const updateAdminProduct = ({ id, formData, ...payload }) =>
+  data(api.patch(`/admin/products/${id}`, formData || toFormData(payload)))
 export const deleteAdminProduct = (id) => data(api.delete(`/admin/products/${id}`))
 export const updateAdminProductStatus = ({ id, active }) =>
   data(api.patch(`/admin/products/${id}/status`, { active }))
 
-export const createAdminCategory = (payload) => data(api.post('/admin/categories', payload))
-export const updateAdminCategory = ({ id, ...payload }) =>
-  data(api.patch(`/admin/categories/${id}`, payload))
+export const createAdminCategory = (formData) => data(api.post('/admin/categories', formData))
+export const updateAdminCategory = ({ id, formData, ...payload }) =>
+  data(api.patch(`/admin/categories/${id}`, formData || toFormData(payload)))
 export const deleteAdminCategory = (id) => data(api.delete(`/admin/categories/${id}`))
-export const createAdminBrand = (payload) => data(api.post('/admin/brands', payload))
-export const updateAdminBrand = ({ id, ...payload }) =>
-  data(api.patch(`/admin/brands/${id}`, payload))
+export const createAdminBrand = (formData) => data(api.post('/admin/brands', formData))
+export const updateAdminBrand = ({ id, formData, ...payload }) =>
+  data(api.patch(`/admin/brands/${id}`, formData || toFormData(payload)))
 export const deleteAdminBrand = (id) => data(api.delete(`/admin/brands/${id}`))
 
-export const createAdminBanner = (payload) => data(api.post('/admin/banners', payload))
-export const updateAdminBanner = ({ id, ...payload }) =>
-  data(api.patch(`/admin/banners/${id}`, payload))
+export async function createAdminBanner({ file, ...payload }) {
+  validateBannerFile(file)
+  const formData = new FormData()
+  formData.append('image', file)
+  Object.entries(payload).forEach(([key, value]) => {
+    if (value !== undefined && value !== null) formData.append(key, String(value))
+  })
+  return data(api.post('/admin/banners', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  }))
+}
+
+export async function updateAdminBanner({ id, file, ...payload }) {
+  if (file) validateBannerFile(file)
+  const formData = new FormData()
+  if (file) formData.append('image', file)
+  Object.entries(payload).forEach(([key, value]) => {
+    if (value !== undefined && value !== null) formData.append(key, String(value))
+  })
+  return data(api.patch(`/admin/banners/${id}`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  }))
+}
+
+function validateBannerFile(file) {
+  if (!file) {
+    throw new Error('A banner image is required.')
+  }
+  const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif'])
+  if (!allowedTypes.has(file.type) || file.size > 5 * 1024 * 1024) {
+    throw new Error('Banner images must be JPG, PNG, WebP or AVIF files up to 5 MB.')
+  }
+}
 export const deleteAdminBanner = (id) => data(api.delete(`/admin/banners/${id}`))
 export const createAdminFaq = (payload) => data(api.post('/admin/faqs', payload))
 export const updateAdminFaq = ({ id, ...payload }) =>
@@ -68,32 +116,3 @@ export const getAdminProductsReport = (params = {}) =>
   data(api.get('/admin/reports/products', { params }))
 export const getAdminLowStock = (params = {}) =>
   data(api.get('/admin/products/low-stock', { params }))
-
-export async function uploadProductImages({ productId, files, altText = '', sortOrder = 0, onUploadProgress }) {
-  const selectedFiles = Array.from(files || [])
-  const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp'])
-  const invalid = selectedFiles.find((file) => !allowedTypes.has(file.type) || file.size > 5 * 1024 * 1024)
-  if (invalid) {
-    throw new Error('Images must be JPG, PNG or WebP files up to 5 MB each.')
-  }
-  const formData = new FormData()
-  selectedFiles.forEach((file) => formData.append('images', file))
-  formData.append('altText', altText)
-  formData.append('sortOrder', String(sortOrder))
-  return data(api.post(`/admin/media/products/${productId}/images`, formData, {
-    onUploadProgress,
-    headers: { 'Content-Type': 'multipart/form-data' },
-  }))
-}
-
-export async function uploadTaxonomyImage({ type, id, file, onUploadProgress }) {
-  if (!file || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
-    throw new Error('The image must be JPG, PNG or WebP and no larger than 5 MB.')
-  }
-  const formData = new FormData()
-  formData.append('image', file)
-  return data(api.post(`/admin/media/${type}/${id}/image`, formData, {
-    onUploadProgress,
-    headers: { 'Content-Type': 'multipart/form-data' },
-  }))
-}

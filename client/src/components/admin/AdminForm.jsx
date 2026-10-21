@@ -43,7 +43,7 @@ function MediaPicker({ library, onPick }) {
   )
 }
 
-function ImageField({ value, onChange, label, library }) {
+function ImageField({ value, onChange, onFile, label, library }) {
   const [busy, setBusy] = useState(false)
   const [libraryOpen, setLibraryOpen] = useState(false)
 
@@ -53,6 +53,7 @@ function ImageField({ value, onChange, label, library }) {
     if (!file) return
     setBusy(true)
     try {
+      onFile?.(file)
       onChange(await imageToDataUrl(file, 1400, 0.86))
     } finally {
       setBusy(false)
@@ -67,7 +68,7 @@ function ImageField({ value, onChange, label, library }) {
           <label>
             <Icon name="upload" size={13} />
             {busy ? 'Processing...' : value ? 'Replace image' : 'Upload image'}
-            <input type="file" accept="image/*" onChange={choose} disabled={busy} />
+            <input type="file" accept=".jpg,.jpeg,.png,.webp,.avif,image/jpeg,image/png,image/webp,image/avif" onChange={choose} disabled={busy} />
           </label>
           {(library || []).length ? (
             <button
@@ -173,7 +174,7 @@ function ImagesField({ value, onChange, library }) {
         {busy ? 'Processing...' : 'Add images'}
         <input
           type="file"
-          accept="image/*"
+          accept=".jpg,.jpeg,.png,.webp,.avif,image/jpeg,image/png,image/webp,image/avif"
           multiple
           onChange={choose}
           disabled={busy || images.length >= 6}
@@ -202,6 +203,12 @@ export default function AdminForm({ section, record, db, onClose, onSave, title 
   const [values, setValues] = useState(() => {
     const base = defaultsFor(section, db)
     const next = { ...base, ...(record || {}) }
+    if (section === 'categories' || section === 'brands') {
+      next.logo = record?.logo || record?.imageUrl || ''
+    }
+    if (section === 'banners') {
+      next.logo = record?.logo || record?.image || ''
+    }
     if (section === 'staff') {
       next.perms = Array.isArray(record?.perms) && record.perms.length
         ? record.perms
@@ -212,6 +219,7 @@ export default function AdminForm({ section, record, db, onClose, onSave, title 
   })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [imageFiles, setImageFiles] = useState({})
   const isNew = !record?.id
 
   useEffect(() => {
@@ -252,9 +260,9 @@ export default function AdminForm({ section, record, db, onClose, onSave, title 
           { ...cleaned, password: values.password },
           record,
         )
-        await onSave(prepared, values.password, record?.id)
+        await onSave(prepared, imageFiles, record?.id)
       } else {
-        await onSave(cleaned, '', record?.id)
+        await onSave(cleaned, imageFiles, record?.id)
       }
     } catch (err) {
       setError(err.message || 'Could not save this record.')
@@ -313,8 +321,18 @@ export default function AdminForm({ section, record, db, onClose, onSave, title 
           </span>
           <ImageField
             value={value || ''}
-            library={db.media || []}
-            onChange={(next) => update(field.key, next)}
+            library={section === 'banners' ? [] : db.media || []}
+            onChange={(next) => {
+              update(field.key, next)
+              if (!next) {
+                setImageFiles((current) => {
+                  const remaining = { ...current }
+                  delete remaining[field.key]
+                  return remaining
+                })
+              }
+            }}
+            onFile={(file) => setImageFiles((current) => ({ ...current, [field.key]: file }))}
           />
         </div>
       )

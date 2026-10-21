@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { authenticate, requireRole } from '../middlewares/authMiddleware.js'
+import { uploadSingleImage } from '../middlewares/uploadMiddleware.js'
 import * as controller from '../controllers/adminCmsController.js'
 import { validateRequest } from '../utils/validateRequest.js'
 import {
@@ -13,8 +14,18 @@ import {
 
 const router = Router()
 router.use(authenticate, requireRole('ADMIN'))
-router.post('/banners', validateRequest({ body: bannerCreateSchema }), controller.createBanner)
-router.patch('/banners/:id', validateRequest({ params: cmsIdSchema, body: bannerUpdateSchema }), controller.updateBanner)
+router.post(
+  '/banners',
+  uploadSingleImage,
+  validateRequest({ body: bannerCreateSchema }),
+  controller.createBanner,
+)
+router.patch(
+  '/banners/:id',
+  uploadSingleImage,
+  validateRequest({ params: cmsIdSchema, body: bannerUpdateSchema }),
+  controller.updateBanner,
+)
 router.delete('/banners/:id', validateRequest({ params: cmsIdSchema }), controller.deleteBanner)
 router.post('/faqs', validateRequest({ body: faqCreateSchema }), controller.createFaq)
 router.patch('/faqs/:id', validateRequest({ params: cmsIdSchema, body: faqUpdateSchema }), controller.updateFaq)

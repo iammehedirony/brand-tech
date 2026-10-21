@@ -3,12 +3,14 @@ import { sendSuccess } from '../utils/response.js'
 import * as service from '../services/cmsService.js'
 
 export const createBanner = catchAsync(async (request, response) =>
-  sendSuccess(response, { banner: await service.createBanner(request.body) }, 201),
+  sendSuccess(response, {
+    banner: await service.createBanner(request.body, request.file),
+  }, 201),
 )
 
 export const updateBanner = catchAsync(async (request, response) =>
   sendSuccess(response, {
-    banner: await service.updateBanner(request.params.id, request.body),
+    banner: await service.updateBanner(request.params.id, request.body, request.file),
   }),
 )
 

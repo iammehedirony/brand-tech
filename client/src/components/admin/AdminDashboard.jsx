@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { useCart } from '../../hooks/useCart'
+import { useAuth } from '../../hooks/queries/useAuth'
 import { useCatalogQuery } from '../../hooks/queries/useCatalogQuery'
 import { useAdminSummary } from '../../hooks/queries/useAdminResources'
 import { canAccess, money } from '../../lib/admin'
@@ -37,7 +37,7 @@ function badge(status) {
 
 export default function AdminDashboard() {
   const { db } = useCatalogQuery()
-  const { currentUser } = useCart()
+  const { currentUser } = useAuth()
   const summaryQuery = useAdminSummary(Boolean(currentUser))
   const settings = db.settings || {}
   const orders = db.orders || []

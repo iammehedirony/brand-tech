@@ -117,7 +117,7 @@ export const searchProducts = listProducts
 export const listCategories = catchAsync(async (_request, response) => {
   const categories = await prisma.category.findMany({
     where: { active: true },
-    orderBy: { name: 'asc' },
+    orderBy: { createdAt: 'asc' },
   })
   return sendSuccess(response, { categories })
 })

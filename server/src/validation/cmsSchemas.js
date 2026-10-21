@@ -1,6 +1,10 @@
 import { z } from 'zod'
 
 const nullableText = (max) => z.string().trim().max(max).nullable().optional()
+const formBoolean = z.preprocess(
+  (value) => (typeof value === 'string' ? value === 'true' : value),
+  z.boolean(),
+)
 
 export const cmsIdSchema = z.object({
   id: z.coerce.number().int().positive(),
@@ -12,9 +16,8 @@ export const pageSlugSchema = z.object({
 
 export const bannerCreateSchema = z.object({
   title: z.string().trim().min(2).max(255),
-  imageUrl: z.string().url(),
   linkUrl: nullableText(1000),
-  active: z.boolean().default(true),
+  active: formBoolean.default(true),
   sortOrder: z.coerce.number().int().nonnegative().default(0),
 })
 
