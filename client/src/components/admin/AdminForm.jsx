@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  ADMIN_NAV,
   cleanRecord,
   defaultsFor,
   getFields,
@@ -8,44 +7,12 @@ import {
   money,
   prepareUserRecord,
   printInvoice,
-  ROLE_PERMISSIONS,
   validateRecord,
 } from '../../lib/admin'
 import Icon from '../ui/Icon'
 
-function MediaPicker({ library, onPick }) {
-  const items = (library || []).filter((item) => item.data)
-
-  return (
-    <div className="bt-adm-library">
-      <div className="bt-adm-library-head">
-        <b>Media library</b>
-        <small>{items.length} reusable image{items.length === 1 ? '' : 's'}</small>
-      </div>
-      {items.length ? (
-        <div className="bt-adm-library-grid">
-          {items.map((item) => (
-            <button
-              type="button"
-              key={item.id}
-              onClick={() => onPick(item.data)}
-              title={`Use ${item.name}`}
-              aria-label={`Use ${item.name}`}
-            >
-              <img src={item.data} alt="" />
-            </button>
-          ))}
-        </div>
-      ) : (
-        <p>No images in the library yet. Upload some under Media.</p>
-      )}
-    </div>
-  )
-}
-
-function ImageField({ value, onChange, onFile, label, library }) {
+function ImageField({ value, onChange, onFile, label }) {
   const [busy, setBusy] = useState(false)
-  const [libraryOpen, setLibraryOpen] = useState(false)
 
   async function choose(event) {
     const file = event.target.files?.[0]
@@ -70,16 +37,6 @@ function ImageField({ value, onChange, onFile, label, library }) {
             {busy ? 'Processing...' : value ? 'Replace image' : 'Upload image'}
             <input type="file" accept=".jpg,.jpeg,.png,.webp,.avif,image/jpeg,image/png,image/webp,image/avif" onChange={choose} disabled={busy} />
           </label>
-          {(library || []).length ? (
-            <button
-              type="button"
-              className="bt-adm-btn sm lt"
-              style={{ marginLeft: 6 }}
-              onClick={() => setLibraryOpen((open) => !open)}
-            >
-              <Icon name="image" size={12} /> Library
-            </button>
-          ) : null}
           {value ? (
             <button
               type="button"
@@ -93,22 +50,134 @@ function ImageField({ value, onChange, onFile, label, library }) {
           <small>{label || 'Images are compressed and stored with this record.'}</small>
         </div>
       </div>
-      {libraryOpen ? (
-        <MediaPicker
-          library={library}
-          onPick={(image) => {
-            onChange(image)
-            setLibraryOpen(false)
-          }}
-        />
-      ) : null}
     </div>
   )
 }
 
-function ImagesField({ value, onChange, library }) {
+function SpecificationsField({ value, onChange }) {
+  const groups = Array.isArray(value) ? value : []
+
+  function updateGroup(groupIndex, updates) {
+    onChange(
+      groups.map((group, index) =>
+        index === groupIndex ? { ...group, ...updates } : group,
+      ),
+    )
+  }
+
+  function updateItem(groupIndex, itemIndex, key, nextValue) {
+    const items = Array.isArray(groups[groupIndex]?.items)
+      ? groups[groupIndex].items
+      : []
+    updateGroup(groupIndex, {
+      items: items.map((item, index) =>
+        index === itemIndex ? { ...item, [key]: nextValue } : item,
+      ),
+    })
+  }
+
+  function addGroup() {
+    onChange([
+      ...groups,
+      { group: '', items: [{ label: '', value: '' }] },
+    ])
+  }
+
+  function addItem(groupIndex) {
+    const items = Array.isArray(groups[groupIndex]?.items)
+      ? groups[groupIndex].items
+      : []
+    updateGroup(groupIndex, { items: [...items, { label: '', value: '' }] })
+  }
+
+  function removeGroup(groupIndex) {
+    onChange(groups.filter((_, index) => index !== groupIndex))
+  }
+
+  function removeItem(groupIndex, itemIndex) {
+    const items = Array.isArray(groups[groupIndex]?.items)
+      ? groups[groupIndex].items
+      : []
+    updateGroup(groupIndex, {
+      items: items.filter((_, index) => index !== itemIndex),
+    })
+  }
+
+  return (
+    <div className="bt-adm-specs">
+      {groups.length ? (
+        groups.map((group, groupIndex) => (
+          <div className="bt-adm-spec-group" key={groupIndex}>
+            <div className="bt-adm-spec-head">
+              <input
+                value={group.group || ''}
+                placeholder="Group name (e.g. Memory)"
+                onChange={(event) =>
+                  updateGroup(groupIndex, { group: event.target.value })
+                }
+              />
+              <button
+                type="button"
+                className="bt-adm-btn sm d"
+                onClick={() => removeGroup(groupIndex)}
+              >
+                Remove group
+              </button>
+            </div>
+
+            <div className="bt-adm-spec-rows">
+              {(group.items || []).map((item, itemIndex) => (
+                <div className="bt-adm-spec-edit-row" key={itemIndex}>
+                  <input
+                    value={item.label || ''}
+                    placeholder="Label (e.g. Memory Size)"
+                    aria-label="Specification label"
+                    onChange={(event) =>
+                      updateItem(groupIndex, itemIndex, 'label', event.target.value)
+                    }
+                  />
+                  <input
+                    value={item.value || ''}
+                    placeholder="Value (e.g. 8GB)"
+                    aria-label="Specification value"
+                    onChange={(event) =>
+                      updateItem(groupIndex, itemIndex, 'value', event.target.value)
+                    }
+                  />
+                  <button
+                    type="button"
+                    className="bt-adm-spec-del"
+                    aria-label="Remove specification row"
+                    onClick={() => removeItem(groupIndex, itemIndex)}
+                  >
+                    <Icon name="x" size={12} />
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              className="bt-adm-btn lt sm"
+              onClick={() => addItem(groupIndex)}
+            >
+              <Icon name="plus" size={12} /> Add row
+            </button>
+          </div>
+        ))
+      ) : (
+        <p className="bt-adm-specs-empty">No specifications added yet.</p>
+      )}
+
+      <button type="button" className="bt-adm-btn lt sm" onClick={addGroup}>
+        <Icon name="plus" size={12} /> Add specification group
+      </button>
+    </div>
+  )
+}
+
+function ImagesField({ value, onChange }) {
   const [busy, setBusy] = useState(false)
-  const [libraryOpen, setLibraryOpen] = useState(false)
   const images = Array.isArray(value) ? value : []
 
   async function choose(event) {
@@ -136,12 +205,6 @@ function ImagesField({ value, onChange, library }) {
     const next = images.slice()
     const [selected] = next.splice(index, 1)
     onChange([selected, ...next])
-  }
-
-  function addFromLibrary(image) {
-    if (images.length >= 6 || images.includes(image)) return
-    onChange([...images, image])
-    if (images.length + 1 >= 6) setLibraryOpen(false)
   }
 
   return (
@@ -181,19 +244,7 @@ function ImagesField({ value, onChange, library }) {
           style={{ display: 'none' }}
         />
       </label>
-      {(library || []).length ? (
-        <button
-          type="button"
-          className="bt-adm-btn lt sm"
-          style={{ marginLeft: 6 }}
-          onClick={() => setLibraryOpen((open) => !open)}
-          disabled={images.length >= 6}
-        >
-          <Icon name="image" size={13} /> From library
-        </button>
-      ) : null}
       <small style={{ marginLeft: 6 }}>Up to 6 images. The first image is the main image.</small>
-      {libraryOpen ? <MediaPicker library={library} onPick={addFromLibrary} /> : null}
     </div>
   )
 }
@@ -203,18 +254,13 @@ export default function AdminForm({ section, record, db, onClose, onSave, title 
   const [values, setValues] = useState(() => {
     const base = defaultsFor(section, db)
     const next = { ...base, ...(record || {}) }
-    if (section === 'categories' || section === 'brands') {
+    if (section === 'brands') {
       next.logo = record?.logo || record?.imageUrl || ''
     }
     if (section === 'banners') {
       next.logo = record?.logo || record?.image || ''
     }
-    if (section === 'staff') {
-      next.perms = Array.isArray(record?.perms) && record.perms.length
-        ? record.perms
-        : ROLE_PERMISSIONS[next.role] || ROLE_PERMISSIONS.editor
-    }
-    if (section === 'customers' || section === 'staff') next.password = ''
+    if (section === 'customers') next.password = ''
     return next
   })
   const [error, setError] = useState('')
@@ -231,13 +277,7 @@ export default function AdminForm({ section, record, db, onClose, onSave, title 
   }, [onClose])
 
   function update(key, value) {
-    setValues((current) => {
-      const next = { ...current, [key]: value }
-      if (key === 'role' && ROLE_PERMISSIONS[value]) {
-        next.perms = [...ROLE_PERMISSIONS[value]]
-      }
-      return next
-    })
+    setValues((current) => ({ ...current, [key]: value }))
   }
 
   async function submit(event) {
@@ -250,12 +290,11 @@ export default function AdminForm({ section, record, db, onClose, onSave, title 
     }
 
     const cleaned = cleanRecord(section, fields, values)
-    if (section === 'staff') cleaned.perms = values.perms || []
     if (section === 'customers') cleaned.role = 'customer'
 
     setBusy(true)
     try {
-      if (section === 'customers' || section === 'staff') {
+      if (section === 'customers') {
         const prepared = await prepareUserRecord(
           { ...cleaned, password: values.password },
           record,
@@ -278,40 +317,6 @@ export default function AdminForm({ section, record, db, onClose, onSave, title 
     const value = values[field.key]
     const required = field.required || (field.key === 'password' && isNew)
 
-    if (field.type === 'permissions') {
-      return (
-        <div className="bt-adm-field wide" key={field.key}>
-          <span>{field.label}</span>
-          <div className="bt-adm-permissions">
-            {ADMIN_NAV.map((group) => (
-              <div key={group.label} style={{ gridColumn: '1 / -1' }}>
-                <small style={{ color: '#999aa3', fontSize: 8.5, textTransform: 'uppercase', letterSpacing: '.07em' }}>
-                  {group.label}
-                </small>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6, marginTop: 4 }}>
-                  {group.items.map(([key, label]) => (
-                    <label key={key} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 9.5 }}>
-                      <input
-                        type="checkbox"
-                        checked={(values.perms || []).includes(key)}
-                        onChange={(event) => {
-                          const current = new Set(values.perms || [])
-                          if (event.target.checked) current.add(key)
-                          else current.delete(key)
-                          update('perms', [...current])
-                        }}
-                      />
-                      {label}
-                    </label>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )
-    }
-
     if (field.type === 'image') {
       return (
         <div className={`bt-adm-field${field.wide ? ' wide' : ''}`} key={field.key}>
@@ -321,7 +326,6 @@ export default function AdminForm({ section, record, db, onClose, onSave, title 
           </span>
           <ImageField
             value={value || ''}
-            library={section === 'banners' ? [] : db.media || []}
             onChange={(next) => {
               update(field.key, next)
               if (!next) {
@@ -341,12 +345,28 @@ export default function AdminForm({ section, record, db, onClose, onSave, title 
     if (field.type === 'images') {
       return (
         <div className={`bt-adm-field${field.wide ? ' wide' : ''}`} key={field.key}>
-          <span>{field.label}</span>
+          <span>
+            {field.label}
+            {required ? <em> *</em> : null}
+          </span>
           <ImagesField
             value={value}
-            library={db.media || []}
             onChange={(next) => update(field.key, next)}
           />
+          {field.hint ? <small>{field.hint}</small> : null}
+        </div>
+      )
+    }
+
+    if (field.type === 'specifications') {
+      return (
+        <div className={`bt-adm-field${field.wide ? ' wide' : ''}`} key={field.key}>
+          <span>{field.label}</span>
+          <SpecificationsField
+            value={value}
+            onChange={(next) => update(field.key, next)}
+          />
+          {field.hint ? <small>{field.hint}</small> : null}
         </div>
       )
     }
@@ -479,7 +499,6 @@ export default function AdminForm({ section, record, db, onClose, onSave, title 
 
               <div className="bt-adm-order-totals">
                 <span>Subtotal <b>{money(record.sub, db.settings)}</b></span>
-                <span>Discount <b>{money(record.disc, db.settings)}</b></span>
                 <span>Delivery <b>{money(record.delivery, db.settings)}</b></span>
                 <span className="grand">Total <b>{money(record.total, db.settings)}</b></span>
               </div>
@@ -526,3 +545,4 @@ export default function AdminForm({ section, record, db, onClose, onSave, title 
     </div>
   )
 }
+

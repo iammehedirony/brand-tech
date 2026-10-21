@@ -112,8 +112,7 @@ function AdminLogin({ customer }) {
             </div>
           ) : (
             <div className="bt-adm-login-note">
-              Demo root account: <b>brandtechbd26@gmail.com</b> / <b>1234</b>. Staff accounts
-              are managed from the Staff module.
+              Demo root account: <b>brandtechbd26@gmail.com</b> / <b>1234</b>.
             </div>
           )}
 
@@ -136,7 +135,7 @@ function Denied({ user, signOut }) {
         <h2>No module access</h2>
         <p>
           {user.name} is signed in, but this account has no admin permissions. Ask an
-          administrator to grant access from Staff accounts.
+          administrator to grant access.
         </p>
         <div className="bt-adm-inline">
           <button className="bt-adm-btn lt" type="button" onClick={signOut}>
@@ -310,14 +309,6 @@ export default function AdminShell() {
             </small>
           </h1>
           <div className="bt-admin-top-right">
-            <Link
-              to="/admin/settings"
-              className="bt-adm-btn lt sm"
-              title="Store settings"
-              aria-label="Store settings"
-            >
-              <Icon name="settings" size={14} />
-            </Link>
             <div className="bt-admin-user">
               <div className="bt-admin-avatar">{initials || 'BT'}</div>
               <div>

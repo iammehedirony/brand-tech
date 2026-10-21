@@ -5,7 +5,7 @@ import Icon from '../ui/Icon'
 const items = [
   { key: 'home', to: '/', label: 'Home', icon: 'home' },
   { key: 'categories', to: '/categories', label: 'Categories', icon: 'grid' },
-  { key: 'builder', to: '/builder', label: 'Builder', icon: 'cpu' },
+  { key: 'search', to: '/search', label: 'Search', icon: 'search' },
   { key: 'cart', to: '/cart', label: 'Cart', icon: 'cart' },
   { key: 'account', to: '/account', label: 'Account', icon: 'user' },
 ]
@@ -13,7 +13,7 @@ const items = [
 function isItemActive(key, pathname) {
   if (key === 'home') return pathname === '/'
   if (key === 'categories') return pathname === '/categories' || pathname.startsWith('/c/')
-  if (key === 'builder') return pathname.startsWith('/builder') || pathname.startsWith('/b/')
+  if (key === 'search') return pathname === '/search'
   if (key === 'cart') return pathname === '/cart'
   if (key === 'account') return pathname === '/account'
   return false

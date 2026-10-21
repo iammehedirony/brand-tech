@@ -12,9 +12,6 @@ function bannerTarget(link) {
   if (!value) return ''
   if (/^https?:\/\//i.test(value) || value.startsWith('//')) return value
   if (value.startsWith('/')) return value
-  if (value === 'PC Builder') return '/builder'
-  if (value === 'Offers') return '/offers'
-  if (value === 'Track Order') return '/support/track-order'
   return categoryPath(value)
 }
 
@@ -168,10 +165,10 @@ export default function HeroCarousel({
           <span className="bt-hero-state-icon">
             <Icon name="sparkles" size={22} />
           </span>
-          <h2>New offers are on the way</h2>
-          <p>There are no featured banners right now. Browse the store for this week&apos;s deals.</p>
-          <Link to="/offers" className="bt-button">
-            Shop offers
+          <h2>New arrivals are on the way</h2>
+          <p>There are no featured banners right now. Browse the store for the latest products.</p>
+          <Link to="/categories" className="bt-button">
+            Browse categories
             <Icon name="arrow-right" size={16} />
           </Link>
         </div>
@@ -186,7 +183,7 @@ export default function HeroCarousel({
       className="bt-hero-carousel"
       role="region"
       aria-roledescription="carousel"
-      aria-label="Featured offers"
+      aria-label="Featured banners"
       tabIndex={0}
       onKeyDown={handleKeyDown}
       onMouseEnter={() => setPaused(true)}
@@ -255,37 +252,18 @@ export default function HeroCarousel({
       </div>
 
       {hasMultiple ? (
-        <>
-          <button
-            type="button"
-            className="bt-hero-arrow is-previous"
-            onClick={goPrevious}
-            aria-label="Previous banner"
-          >
-            <Icon name="chevron-left" size={20} strokeWidth={2.2} />
-          </button>
-          <button
-            type="button"
-            className="bt-hero-arrow is-next"
-            onClick={goNext}
-            aria-label="Next banner"
-          >
-            <Icon name="chevron-right" size={20} strokeWidth={2.2} />
-          </button>
-
-          <div className="bt-hero-dots" role="group" aria-label="Choose a banner">
-            {slides.map((slide, index) => (
-              <button
-                key={slide.id || `dot-${index}`}
-                type="button"
-                onClick={() => goTo(index)}
-                className={index === currentIndex ? 'is-active' : ''}
-                aria-label={`Show banner ${index + 1}`}
-                aria-current={index === currentIndex ? 'true' : undefined}
-              />
-            ))}
-          </div>
-        </>
+        <div className="bt-hero-dots" role="group" aria-label="Choose a banner">
+          {slides.map((slide, index) => (
+            <button
+              key={slide.id || `dot-${index}`}
+              type="button"
+              onClick={() => goTo(index)}
+              className={index === currentIndex ? 'is-active' : ''}
+              aria-label={`Show banner ${index + 1}`}
+              aria-current={index === currentIndex ? 'true' : undefined}
+            />
+          ))}
+        </div>
       ) : null}
     </section>
   )

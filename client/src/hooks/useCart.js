@@ -5,7 +5,7 @@ import { useAuth } from './queries/useAuth'
 import { useAuthMutations, clearSession } from './mutations/useAuthMutations'
 import { useCommerceMutations, useCommerceQueries } from './queries/useCommerceResources'
 import { getSellingPrice, getStoreProducts } from '../lib/catalog'
-import { calculateTotals, getCouponByCode, nextOrderId, normalizeCart, normalizeIds, todayString } from '../lib/commerce'
+import { normalizeCart, normalizeIds } from '../lib/commerce'
 import { useCartStore } from '../store/useCartStore'
 import { changePassword, createAddress, deleteAddress, updateProfile } from '../lib/services/userService'
 import { queryKeys } from '../lib/query/queryKeys'
@@ -15,9 +15,9 @@ export function useCart() {
   const { currentUser } = useAuth()
   const { signIn, signUp, signOut } = useAuthMutations()
   const queryClient = useQueryClient()
-  const { cartQuery, wishlistQuery, compareQuery } = useCommerceQueries(Boolean(currentUser))
+  const { cartQuery, wishlistQuery } = useCommerceQueries(Boolean(currentUser))
   const commerce = useCommerceMutations()
-  const { storedCart, storedWishlist, storedCompare, persist } = useCartStore()
+  const { storedCart, storedWishlist, persist } = useCartStore()
   const setCartState = useCartStore.setState
   const guestCart = useMemo(() => normalizeCart(storedCart), [storedCart])
   const products = useMemo(() => getStoreProducts(db), [db])
@@ -28,9 +28,6 @@ export function useCart() {
   const wishlist = currentUser
     ? (wishlistQuery.data || []).map((product) => Number(product.id))
     : normalizeIds(storedWishlist)
-  const compare = currentUser
-    ? (compareQuery.data || []).map((product) => Number(product.id))
-    : normalizeIds(storedCompare)
   const guestCartLines = useMemo(
     () =>
       guestCart.items
@@ -39,7 +36,7 @@ export function useCart() {
           if (!product) return null
           const stock = Math.max(0, Number(product.stock) || 0)
           const quantity = stock > 0 ? Math.min(item.quantity, stock) : item.quantity
-          const price = getSellingPrice(product, db.settings)
+          const price = getSellingPrice(product)
           return {
             id: item.id,
             product,
@@ -51,7 +48,7 @@ export function useCart() {
           }
         })
         .filter(Boolean),
-    [db.settings, guestCart.items, productMap],
+    [guestCart.items, productMap],
   )
   const cartLines = currentUser ? cartQuery.data?.items || [] : guestCartLines
   const cartCount = currentUser
@@ -63,9 +60,6 @@ export function useCart() {
   const wishlistProducts = currentUser
     ? wishlistQuery.data || []
     : wishlist.map((id) => productMap.get(id)).filter(Boolean)
-  const compareProducts = currentUser
-    ? compareQuery.data || []
-    : compare.map((id) => productMap.get(id)).filter(Boolean)
 
   function persistGuest() {
     persist()
@@ -158,25 +152,6 @@ export function useCart() {
     return !saved
   }
 
-  function toggleCompare(productId) {
-    const id = Number(productId)
-    if (compare.includes(id)) {
-      if (currentUser) commerce.removeCompareMutation.mutate(id)
-      else {
-        setCartState({ storedCompare: compare.filter((item) => item !== id) })
-        persistGuest()
-      }
-      return 'removed'
-    }
-    if (compare.length >= 4) return 'full'
-    if (currentUser) commerce.addCompareMutation.mutate(id)
-    else {
-      setCartState({ storedCompare: [...compare, id] })
-      persistGuest()
-    }
-    return 'added'
-  }
-
   const profileMutation = useMutation({
     mutationFn: updateProfile,
     onSuccess: (user) => {
@@ -196,8 +171,6 @@ export function useCart() {
     wishlist,
     wishlistProducts,
     wishlistCount: wishlistProducts.length,
-    compare,
-    compareProducts,
     currentUser,
     addToCart,
     addManyToCart,
@@ -205,7 +178,6 @@ export function useCart() {
     removeFromCart,
     clearCart,
     toggleWishlist,
-    toggleCompare,
     signIn,
     signUp,
     signOut,
@@ -213,33 +185,10 @@ export function useCart() {
     updatePassword: (currentPassword, newPassword) => passwordMutation.mutateAsync({ currentPassword, newPassword }),
     addAddress: addressMutation.mutateAsync,
     removeAddress: deleteAddressMutation.mutateAsync,
-    createOrder: ({ ship, payMethod = 'COD', trx = '', coupon = null, note = '' }) => {
-      if (!currentUser) throw new Error('Sign in to place your order.')
-      if (!cartLines.length) throw new Error('Your cart is empty.')
-      const outOfStock = cartLines.find((line) => line.stock <= 0 || line.requestedQuantity > line.stock)
-      if (outOfStock) throw new Error(`${outOfStock.product.name} no longer has enough stock.`)
-      const totals = calculateTotals({ subtotal, coupon: coupon || getCouponByCode(db, ''), settings: db.settings, district: ship?.district })
-      const order = {
-        id: nextOrderId(db.orders),
-        userId: currentUser.id,
-        customer: currentUser.name,
-        email: currentUser.email,
-        items: cartLines.map((line) => ({ id: line.id, name: line.product.name, price: line.price, quantity: line.quantity })),
-        ...totals,
-        coupon: coupon?.code || '',
-        status: 'Pending',
-        payStatus: payMethod === 'bKash' ? 'Awaiting verification' : 'Unpaid',
-        date: todayString(),
-        ship,
-        pay: { method: payMethod, trx },
-        history: [{ s: 'Pending', t: Date.now(), by: currentUser.name }],
-        note,
-      }
-      clearCart()
-      return order
-    },
-    calculateTotals: (coupon, district) => calculateTotals({ subtotal, coupon: coupon || getCouponByCode(db, ''), settings: db.settings, district }),
   }
 }
 
 export default useCart
+
+
+

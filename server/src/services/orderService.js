@@ -1,13 +1,50 @@
 import prisma from '../lib/prisma.js'
 import { env } from '../config/env.js'
 import AppError from '../utils/AppError.js'
-import { calculatePricing, validateCoupon } from './pricingService.js'
 
 const orderInclude = {
   items: true,
   address: true,
-  coupon: true,
-  history: { orderBy: { createdAt: 'asc' } },
+}
+
+const money = (value) =>
+  Math.max(0, Math.round((Number(value) + Number.EPSILON) * 100) / 100)
+
+async function calculateTotals(items, client = prisma) {
+  const ids = [...new Set(items.map(({ productId }) => productId))]
+  const products = await client.product.findMany({
+    where: { id: { in: ids }, active: true },
+  })
+  const byId = new Map(products.map((product) => [product.id, product]))
+  const lines = items.map(({ productId, quantity }) => {
+    const product = byId.get(productId)
+    if (!product) throw new AppError(`Product ${productId} is unavailable.`, 409)
+    if (quantity > product.stock) {
+      throw new AppError(
+        `Only ${product.stock} item(s) are in stock for product ${productId}.`,
+        409,
+      )
+    }
+    return {
+      productId: product.id,
+      name: product.name,
+      quantity,
+      unitPrice: Number(product.price),
+    }
+  })
+  const subtotal = money(
+    lines.reduce((total, item) => total + item.unitPrice * item.quantity, 0),
+  )
+  const fee = 0
+  return {
+    items: lines.map((item) => ({
+      ...item,
+      lineTotal: money(item.unitPrice * item.quantity),
+    })),
+    subtotal,
+    deliveryFee: fee,
+    total: money(subtotal + fee),
+  }
 }
 
 async function resolveItems(userId, items, client = prisma) {
@@ -26,16 +63,10 @@ async function assertAddress(userId, addressId, client = prisma) {
   return address
 }
 
-async function resolveCoupon(code, items, userId, client = prisma) {
-  if (!code) return null
-  return (await validateCoupon(code, items, userId, client)).coupon
-}
-
 export async function previewCheckout(userId, input) {
   const items = await resolveItems(userId, input.items)
   if (input.shipping?.addressId) await assertAddress(userId, input.shipping.addressId)
-  const coupon = await resolveCoupon(input.couponCode, items, userId)
-  const pricing = await calculatePricing(items, coupon, { deliveryFee: input.deliveryFee })
+  const pricing = await calculateTotals(items)
   return {
     pricing,
     shippingAddressId: input.shipping?.addressId || null,
@@ -67,8 +98,7 @@ export async function createOrder(userId, input, options = {}) {
     }
     const items = await resolveItems(userId, input.items, transaction)
     const address = await assertAddress(userId, input.shipping.addressId, transaction)
-    const coupon = await resolveCoupon(input.couponCode, items, userId, transaction)
-    const pricing = await calculatePricing(items, coupon, { deliveryFee: input.deliveryFee }, transaction)
+    const pricing = await calculateTotals(items, transaction)
 
     for (const item of items) {
       const result = await transaction.product.updateMany({
@@ -80,28 +110,14 @@ export async function createOrder(userId, input, options = {}) {
       }
     }
 
-    if (coupon) {
-      const usage = await transaction.coupon.updateMany({
-        where: {
-          id: coupon.id,
-          active: true,
-          ...(coupon.maxUses === null ? {} : { usageCount: { lt: coupon.maxUses } }),
-        },
-        data: { usageCount: { increment: 1 } },
-      })
-      if (!usage.count) throw new AppError('Coupon usage limit has been reached.', 409)
-    }
-
     const order = await transaction.order.create({
       data: {
         userId,
         addressId: address.id,
-        couponId: coupon?.id || null,
         paymentMethod: input.paymentMethod,
         paymentStatus: input.paymentMethod === 'BKASH' ? 'AWAITING_VERIFICATION' : 'UNPAID',
         transactionRef: input.transactionRef || null,
         subtotal: pricing.subtotal,
-        discount: pricing.discount,
         deliveryFee: pricing.deliveryFee,
         total: pricing.total,
         note: input.shipping.note || null,
@@ -164,7 +180,6 @@ export async function cancelOrder(userId, id) {
       data: { status: 'CANCELLED', history: { create: { status: 'CANCELLED', note: 'Cancelled by customer.' } } },
       include: orderInclude,
     })
-    if (order.couponId) await transaction.coupon.update({ where: { id: order.couponId }, data: { usageCount: { decrement: 1 } } })
     return cancelled
   })
 }

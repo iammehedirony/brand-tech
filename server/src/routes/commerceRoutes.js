@@ -23,8 +23,6 @@ router.get('/wishlist', controller.getWishlist)
 router.post('/wishlist/:productId', validateRequest({ params: commerceProductIdSchema }), controller.addWishlist)
 router.delete('/wishlist/:productId', validateRequest({ params: commerceProductIdSchema }), controller.removeWishlist)
 
-router.get('/compare', controller.getCompare)
-router.post('/compare/:productId', validateRequest({ params: commerceProductIdSchema }), controller.addCompare)
-router.delete('/compare/:productId', validateRequest({ params: commerceProductIdSchema }), controller.removeCompare)
 
 export default router
+

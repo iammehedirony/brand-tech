@@ -91,37 +91,6 @@ export default function PrimaryNav() {
             </NavLink>
           )
         })}
-
-        <NavLink
-          to="/builder"
-          onMouseEnter={closeMega}
-          onFocus={closeMega}
-          className={({ isActive }) =>
-            `mx-1 my-1.5 shrink-0 whitespace-nowrap rounded-full border-0 bg-brand-gradient px-4 py-1.5 text-[13px] font-medium text-white shadow-glow transition hover:brightness-110 ${
-              isActive ? 'brightness-110' : ''
-            }`
-          }
-        >
-          PC Builder
-        </NavLink>
-
-        <NavLink
-          to="/offers"
-          onMouseEnter={closeMega}
-          onFocus={closeMega}
-          className={({ isActive }) => `${linkBase} ${isActive ? 'border-primary text-primary' : ''}`}
-        >
-          Offers
-        </NavLink>
-
-        <NavLink
-          to="/support/track-order"
-          onMouseEnter={closeMega}
-          onFocus={closeMega}
-          className={({ isActive }) => `${linkBase} ${isActive ? 'border-primary text-primary' : ''}`}
-        >
-          Track Order
-        </NavLink>
       </div>
 
       {megaCategory ? (

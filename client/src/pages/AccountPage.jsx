@@ -65,7 +65,7 @@ function AccountAuth({ redirect }) {
           <p className="bt-eyebrow">Account</p>
           <h1>{mode === 'signin' ? 'Welcome back' : 'Create your account'}</h1>
           <p className="bt-auth-lead">
-            Sign in to check out faster, keep your addresses and track every
+            Sign in to check out faster, keep your addresses and review every
             order.
           </p>
 
@@ -160,9 +160,6 @@ function AccountAuth({ redirect }) {
             <li>Follow every order from confirmation to delivery.</li>
             <li>Keep your order history and invoices in one place.</li>
           </ul>
-          <Link to="/support/track-order" className="bt-inline-link">
-            Track an order without signing in
-          </Link>
         </aside>
       </div>
     </div>
@@ -218,14 +215,6 @@ function OrderList({ orders, onReorder }) {
               <b>{formatPrice(order.total, db.settings?.currency)}</b>
             </div>
             <div className="bt-inline-actions">
-              <Link
-                to={`/support/track-order?order=${order.id}&contact=${encodeURIComponent(
-                  order.email,
-                )}`}
-                className="bt-button is-light is-small"
-              >
-                Track
-              </Link>
               <button
                 type="button"
                 className="bt-button is-light is-small"
@@ -254,7 +243,6 @@ function OrderList({ orders, onReorder }) {
               </div>
               <div className="bt-confirmation-totals">
                 <span>Subtotal <b>{formatPrice(order.subtotal, db.settings?.currency)}</b></span>
-                <span>Discount <b>-{formatPrice(order.discount, db.settings?.currency)}</b></span>
                 <span>Delivery <b>{formatPrice(order.deliveryFee, db.settings?.currency)}</b></span>
                 <strong>Total <b>{formatPrice(order.total, db.settings?.currency)}</b></strong>
               </div>
@@ -551,9 +539,6 @@ function AccountDashboard({ user }) {
               ) : (
                 <p className="bt-muted-copy">No saved address yet.</p>
               )}
-              <Link to="/support/track-order" className="bt-inline-link">
-                Track any order
-              </Link>
             </section>
           </div>
         </div>

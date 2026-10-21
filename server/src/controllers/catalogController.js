@@ -18,12 +18,12 @@ const productSelect = {
   code: true,
   description: true,
   features: true,
+  specifications: true,
   price: true,
   compareAtPrice: true,
   stock: true,
   active: true,
   part: true,
-  specifications: true,
   warranty: true,
   category: true,
   brand: true,
@@ -38,6 +38,11 @@ function serializeProduct(product) {
     ...product,
     tags: product.tags?.map(({ tag }) => tag) || [],
   }
+}
+
+function serializeBrand(brand) {
+  const { imagePublicId, ...data } = brand
+  return data
 }
 
 function productWhere(query, includeInactive = false) {
@@ -141,7 +146,7 @@ export const listBrands = catchAsync(async (_request, response) => {
     where: { active: true },
     orderBy: { name: 'asc' },
   })
-  return sendSuccess(response, { brands })
+  return sendSuccess(response, { brands: brands.map(serializeBrand) })
 })
 
 export const getBrand = catchAsync(async (request, response) => {
@@ -152,7 +157,7 @@ export const getBrand = catchAsync(async (request, response) => {
   if (!brand) throw new AppError('Brand not found.', 404)
   return sendSuccess(response, {
     brand: {
-      ...brand,
+      ...serializeBrand(brand),
       products: brand.products.map(serializeProduct),
     },
   })

@@ -25,8 +25,9 @@ export default function ProductExplorer({
   title = 'Featured products',
   eyebrow = '',
   initialCategory = 'All',
-  initialPart = '',
   initialBrand = '',
+  initialPart = '',
+  partOptions = [],
   showCategoryChips = true,
   emptyMessage = 'Try a different category or clear the filters.',
   serverMode = false,
@@ -40,7 +41,6 @@ export default function ProductExplorer({
   const [stockOnly, setStockOnly] = useState(false)
   const [min, setMin] = useState('')
   const [max, setMax] = useState('')
-  const [spec, setSpec] = useState('')
   const [sort, setSort] = useState('')
   const [page, setPage] = useState(1)
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -78,15 +78,13 @@ export default function ProductExplorer({
         stockOnly,
         min,
         max,
-        spec,
-        settings,
         }),
-    [products, serverMode, category, brand, part, stockOnly, min, max, spec, settings],
+    [products, serverMode, category, brand, part, stockOnly, min, max],
   )
 
   const sorted = useMemo(
-    () => (serverMode ? filtered : sortProducts(filtered, sort, settings)),
-    [filtered, serverMode, sort, settings],
+    () => (serverMode ? filtered : sortProducts(filtered, sort)),
+    [filtered, serverMode, sort],
   )
 
   const pageCount = serverMode
@@ -111,7 +109,6 @@ export default function ProductExplorer({
     setStockOnly(false)
     setMin('')
     setMax('')
-    setSpec('')
     setSort('')
     setPage(1)
     setFiltersOpen(false)
@@ -127,7 +124,7 @@ export default function ProductExplorer({
   }
 
   const activeFilters =
-    brand || part || stockOnly || min !== '' || max !== '' || spec !== '' ? true : false
+    brand || part || stockOnly || min !== '' || max !== ''
 
   return (
     <section ref={resultsRef} className="scroll-mt-36" aria-labelledby="catalog-title">
@@ -138,30 +135,24 @@ export default function ProductExplorer({
             {title}
           </h2>
         </div>
-        <span className="bt-result-count" aria-live="polite">
-          {serverMode ? Number(pagination?.total) || 0 : sorted.length}{' '}
-          {(serverMode ? Number(pagination?.total) || 0 : sorted.length) === 1
-            ? 'product'
-            : 'products'}
-        </span>
-      </div>
 
-      {showCategoryChips ? (
-        <div className="bt-category-chips bt-scrollbar-none" aria-label="Filter by category">
-          {['All', ...categories.map((item) => item.name)].map((name) => (
-            <button
-              key={name}
-              type="button"
-              onClick={() => selectCategory(name)}
-              className={`bt-chip ${category === name ? 'is-active' : ''}`}
-              aria-pressed={category === name}
-            >
-              {name}
-              <small>{categoryCounts[name] || 0}</small>
-            </button>
-          ))}
-        </div>
-      ) : null}
+        {showCategoryChips ? (
+          <div className="bt-category-chips bt-scrollbar-none" aria-label="Filter by category">
+            {['All', ...categories.map((item) => item.name)].map((name) => (
+              <button
+                key={name}
+                type="button"
+                onClick={() => selectCategory(name)}
+                className={`bt-chip ${category === name ? 'is-active' : ''}`}
+                aria-pressed={category === name}
+              >
+                {name}
+                <small>{categoryCounts[name] || 0}</small>
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </div>
 
       <button
         type="button"
@@ -210,6 +201,23 @@ export default function ProductExplorer({
           aria-label="Maximum price"
           className="bt-field"
         />
+        {partOptions.length > 1 ? (
+          <select
+            value={part}
+            onChange={(event) => {
+              setPart(event.target.value)
+              setPage(1)
+            }}
+            aria-label="Filter by component type"
+            className="bt-field"
+          >
+            {partOptions.map((option) => (
+              <option key={option.value || 'all'} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        ) : null}
         <select
           value={brand}
           onChange={(event) => {
@@ -226,17 +234,6 @@ export default function ProductExplorer({
             </option>
           ))}
         </select>
-        <input
-          type="search"
-          value={spec}
-          onChange={(event) => {
-            setSpec(event.target.value)
-            setPage(1)
-          }}
-          placeholder="Spec, e.g. DDR5 or AM5"
-          aria-label="Filter by specification"
-          className="bt-field bt-field-spec"
-        />
         <label className="bt-check">
           <input
             type="checkbox"
@@ -267,6 +264,12 @@ export default function ProductExplorer({
           <Icon name="x" size={15} />
           Reset
         </button>
+        <span className="bt-result-count" aria-live="polite">
+          {serverMode ? Number(pagination?.total) || 0 : sorted.length}{' '}
+          {(serverMode ? Number(pagination?.total) || 0 : sorted.length) === 1
+            ? 'product'
+            : 'products'}
+        </span>
       </div>
 
       {visibleProducts.length ? (
@@ -275,7 +278,6 @@ export default function ProductExplorer({
             <ProductCard
               key={product.id}
               product={product}
-              db={db}
               settings={settings}
             />
           ))}

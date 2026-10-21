@@ -1,23 +1,18 @@
-import { hashPassword, todayString } from './commerce'
+import { hashPassword } from './commerce'
 import {
   ALL_PERMISSIONS,
-  ICON_OPTIONS,
   MODULE_INFO,
   ORDER_STATUSES,
   PAYMENT_STATUSES,
-  ROLE_PERMISSIONS,
-  STAFF_ROLES,
 } from '../data/adminConstants'
+import { PRODUCT_PARTS } from '../data/productTaxonomy'
 
 export {
   ADMIN_NAV,
   ALL_PERMISSIONS,
-  ICON_OPTIONS,
   MODULE_INFO,
   ORDER_STATUSES,
   PAYMENT_STATUSES,
-  ROLE_PERMISSIONS,
-  STAFF_ROLES,
 } from '../data/adminConstants'
 
 export function moduleLabel(key) {
@@ -29,10 +24,8 @@ export function isStaff(user) {
 }
 
 export function permissionsFor(user) {
-  if (!user || ['customer', 'CUSTOMER'].includes(user.role)) return []
-  if (Number(user.id) === 1 || ['admin', 'ADMIN'].includes(user.role)) return [...ALL_PERMISSIONS]
-  if (Array.isArray(user.perms) && user.perms.length) return user.perms
-  return ROLE_PERMISSIONS[user.role] || ROLE_PERMISSIONS[String(user.role || '').toLowerCase()] || []
+  if (!isStaff(user)) return []
+  return [...ALL_PERMISSIONS]
 }
 
 export function canAccess(user, section) {
@@ -58,18 +51,10 @@ export function number(value, fallback = 0) {
   return Number.isFinite(parsed) ? parsed : fallback
 }
 
-export function nextId(rows) {
-  return Math.max(0, ...(rows || []).map((row) => number(row.id))) + 1
-}
-
-export function nextOrder(rows) {
-  return Math.max(0, ...(rows || []).map((row) => number(row.order))) + 1
-}
-
 export function sortRows(rows, section) {
   const source = (rows || []).slice()
 
-  if (section === 'orders' || section === 'log') {
+  if (section === 'orders') {
     return source.sort((first, second) => number(second.id) - number(first.id))
   }
 
@@ -81,62 +66,11 @@ export function sortRows(rows, section) {
   })
 }
 
-export function today() {
-  return todayString()
-}
-
-export function dateTimeLabel(value) {
-  if (!value) return ''
-
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return String(value)
-
-  return date.toLocaleString('en-BD', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
-}
-
-export function appendLog(db, message, user) {
-  const entries = Array.isArray(db.log) ? db.log : []
-  return [
-    {
-      id: nextId(entries),
-      message,
-      user: user?.name || 'System',
-      date: new Date().toISOString(),
-    },
-    ...entries,
-  ].slice(0, 500)
-}
-
 export function optionNames(rows, key = 'name') {
   return (rows || [])
     .map((row) => (typeof row === 'string' ? row : row?.[key]))
     .filter(Boolean)
 }
-
-export function uniqueOptions(values) {
-  return [...new Set(values.filter(Boolean))]
-}
-
-export const PRODUCT_PART_OPTIONS = [
-  { value: '', label: 'None' },
-  { value: 'CPU', label: 'CPU' },
-  { value: 'COOLER', label: 'CPU Cooler' },
-  { value: 'MOTHERBOARD', label: 'Motherboard' },
-  { value: 'MEMORY', label: 'Memory / RAM' },
-  { value: 'STORAGE', label: 'Storage' },
-  { value: 'GPU', label: 'Graphics Card / GPU' },
-  { value: 'PSU', label: 'Power Supply' },
-  { value: 'CASE', label: 'PC Case' },
-  { value: 'MONITOR', label: 'Monitor' },
-  { value: 'PERIPHERAL', label: 'Peripheral' },
-  { value: 'OTHER', label: 'Other' },
-]
 
 function baseFields() {
   return [
@@ -150,11 +84,6 @@ export function getFields(section, db) {
   const categories = optionNames(db.categories)
   const brands = optionNames(db.brands)
   const tags = optionNames(db.tags)
-  const products = (db.products || []).map((product) => ({
-    value: product.id,
-    label: product.name,
-  }))
-  const productNames = (db.products || []).map((product) => product.name)
 
   if (section === 'products') {
     return [
@@ -166,6 +95,15 @@ export function getFields(section, db) {
         wide: true,
       },
       {
+        key: 'images',
+        label: 'Product images',
+        type: 'images',
+        required: true,
+        requiredMessage: 'At least one product image is required.',
+        hint: 'At least one image is required.',
+        wide: true,
+      },
+      {
         key: 'cat',
         label: 'Category',
         type: 'select',
@@ -173,8 +111,15 @@ export function getFields(section, db) {
         required: true,
       },
       { key: 'brand', label: 'Brand', type: 'select', options: ['', ...brands] },
-      { key: 'part', label: 'PC Builder part', type: 'select', options: PRODUCT_PART_OPTIONS },
-      { key: 'icon', label: 'Fallback icon', type: 'select', options: ICON_OPTIONS, defaultValue: 'pc' },
+      {
+        key: 'part',
+        label: 'Component type',
+        type: 'select',
+        options: PRODUCT_PARTS,
+        defaultValue: 'OTHER',
+        required: true,
+        hint: 'Used for category and navigation filters.',
+      },
       { key: 'price', label: 'Selling price (৳)', type: 'number', required: true },
       { key: 'old', label: 'Compare-at price (৳)', type: 'number', defaultValue: 0 },
       { key: 'stock', label: 'Stock quantity', type: 'number', required: true, defaultValue: 10 },
@@ -191,45 +136,25 @@ export function getFields(section, db) {
         wide: true,
       },
       {
-        key: 'specs',
+        key: 'specifications',
         label: 'Specifications',
-        type: 'textarea',
-        hint: 'Use "## Group" for headings and "Key: value" for rows.',
+        type: 'specifications',
+        defaultValue: [],
+        hint: 'Add grouped specification rows. Empty groups and rows are ignored.',
         wide: true,
-        advanced: true,
       },
-      { key: 'images', label: 'Product images', type: 'images', advanced: true, wide: true },
-      {
-        key: 'socket',
-        label: 'Compatibility: socket',
-        placeholder: 'e.g. AM5, LGA1700',
-        advanced: true,
-      },
-      { key: 'ddr', label: 'Compatibility: memory', placeholder: 'e.g. DDR5', advanced: true },
-      { key: 'watt', label: 'Power draw (watts)', type: 'number', advanced: true },
-      { key: 'form', label: 'Form factor', placeholder: 'e.g. ATX, mATX', advanced: true },
-      { key: 'igpu', label: 'Has integrated graphics', type: 'checkbox', advanced: true },
-      { key: 'perf', label: 'Performance score', type: 'number', advanced: true },
-      { key: 'flash', label: 'Include in flash sale', type: 'checkbox', advanced: true },
-      { key: 'flashPrice', label: 'Flash sale price (৳)', type: 'number', advanced: true },
-      { key: 'seoTitle', label: 'SEO title', advanced: true, wide: true },
-      { key: 'seoDesc', label: 'SEO description', type: 'textarea', advanced: true, wide: true },
     ]
   }
 
   if (section === 'categories') {
-    return [
-      { key: 'name', label: 'Category name', required: true },
-      { key: 'icon', label: 'Icon', type: 'select', options: ICON_OPTIONS, defaultValue: 'pc' },
-      { key: 'logo', label: 'Category image', type: 'image', wide: true },
-    ]
+    return [{ key: 'name', label: 'Category name', required: true }]
   }
 
   if (section === 'brands') {
     return [
       { key: 'name', label: 'Brand name', required: true },
       { key: 'logo', label: 'Brand logo', type: 'image', wide: true },
-      { key: 'order', label: 'Sort order', type: 'number', defaultValue: 1 },
+      { key: 'active', label: 'Visible on the storefront', type: 'checkbox', defaultValue: true },
     ]
   }
 
@@ -237,45 +162,10 @@ export function getFields(section, db) {
     return [{ key: 'name', label: 'Tag name', required: true }]
   }
 
-  if (section === 'builder') {
-    return [
-      { key: 'name', label: 'Step name', required: true },
-      { key: 'icon', label: 'Step icon', type: 'select', options: ICON_OPTIONS, defaultValue: 'cpu' },
-      { key: 'max', label: 'Maximum selections', type: 'number', defaultValue: 1 },
-    ]
-  }
-
-  if (section === 'coupons') {
-    return [
-      { key: 'code', label: 'Coupon code', required: true, placeholder: 'SAVE10' },
-      { key: 'percent', label: 'Discount (%)', type: 'number', required: true, defaultValue: 10 },
-      { key: 'active', label: 'Active', type: 'checkbox', defaultValue: true },
-    ]
-  }
-
-  if (section === 'offers') {
-    return [
-      { key: 'name', label: 'Offer title', required: true },
-      { key: 'cat', label: 'Category', type: 'select', options: ['', ...categories] },
-      { key: 'brand', label: 'Brand', type: 'select', options: ['', ...brands] },
-      { key: 'price', label: 'Offer price (৳)', type: 'number', required: true },
-      { key: 'old', label: 'Regular price (৳)', type: 'number', defaultValue: 0 },
-      { key: 'stock', label: 'Available stock', type: 'number', defaultValue: 1 },
-      { key: 'tag', label: 'Badge', type: 'select', options: ['', ...tags] },
-      { key: 'logo', label: 'Offer image', type: 'image', wide: true },
-      { key: 'start', label: 'Starts', type: 'date' },
-      { key: 'end', label: 'Ends', type: 'date' },
-      { key: 'desc', label: 'Short description', type: 'textarea', wide: true },
-      { key: 'active', label: 'Active', type: 'checkbox', defaultValue: true },
-    ]
-  }
-
   if (section === 'orders') {
     return [
       { key: 'status', label: 'Order status', type: 'select', options: ORDER_STATUSES },
       { key: 'payStatus', label: 'Payment status', type: 'select', options: PAYMENT_STATUSES },
-      { key: 'courier', label: 'Courier', placeholder: 'e.g. Pathao, Steadfast' },
-      { key: 'tracking', label: 'Tracking number' },
       { key: 'note', label: 'Internal / customer note', type: 'textarea', wide: true },
     ]
   }
@@ -296,196 +186,15 @@ export function getFields(section, db) {
     ]
   }
 
-  if (section === 'staff') {
-    return [
-      { key: 'name', label: 'Full name', required: true },
-      { key: 'email', label: 'Email', type: 'email', required: true },
-      { key: 'phone', label: 'Phone' },
-      {
-        key: 'password',
-        label: 'Password',
-        type: 'password',
-        virtual: true,
-        hint: 'Leave blank to keep the current password.',
-      },
-      { key: 'role', label: 'Role', type: 'select', options: STAFF_ROLES, defaultValue: 'editor' },
-      { key: 'active', label: 'Account active', type: 'checkbox', defaultValue: true },
-      { key: 'perms', label: 'Module access', type: 'permissions', wide: true },
-    ]
-  }
-
-  if (section === 'promos') {
-    return [
-      { key: 'title', label: 'Title', required: true },
-      { key: 'tag', label: 'Tag', placeholder: 'e.g. NEW' },
-      { key: 'text', label: 'Text', type: 'textarea', wide: true },
-      { key: 'btn', label: 'Button label' },
-      { key: 'link', label: 'Button link', placeholder: 'e.g. Offers or /c/components' },
-      { key: 'kind', label: 'Card size', type: 'select', options: ['side', 'wide', 'tall'], defaultValue: 'side' },
-      { key: 'bg', label: 'Background', type: 'select', options: ['orange', 'blue', 'dark', 'green', 'pink'], defaultValue: 'orange' },
-      { key: 'logo', label: 'Card image', type: 'image', wide: true },
-      { key: 'badge', label: 'Badge' },
-      { key: 'start', label: 'Starts', type: 'date' },
-      { key: 'end', label: 'Ends', type: 'date' },
-      { key: 'full', label: 'Full width', type: 'checkbox' },
-      { key: 'order', label: 'Sort order', type: 'number', defaultValue: 1 },
-      { key: 'active', label: 'Active', type: 'checkbox', defaultValue: true },
-    ]
-  }
-
-  if (section === 'heroes') {
-    return [
-      { key: 'title', label: 'Headline', required: true, wide: true },
-      { key: 'text', label: 'Supporting text', type: 'textarea', wide: true },
-      { key: 'tag', label: 'Eyebrow / tag' },
-      { key: 'btn', label: 'Button label' },
-      { key: 'link', label: 'Button link' },
-      { key: 'logo', label: 'Hero image', type: 'image', wide: true },
-      { key: 'align', label: 'Text alignment', type: 'select', options: ['left', 'center', 'right'], defaultValue: 'left' },
-      { key: 'order', label: 'Sort order', type: 'number', defaultValue: 1 },
-      { key: 'active', label: 'Active', type: 'checkbox', defaultValue: true },
-    ]
-  }
-
   if (section === 'banners') {
     return [
       { key: 'title', label: 'Title', required: true },
       { key: 'text', label: 'Text', type: 'textarea', wide: true },
       { key: 'btn', label: 'Button label' },
-      { key: 'link', label: 'Button link', placeholder: 'e.g. Offers or PC Builder' },
+      { key: 'link', label: 'Button link', placeholder: 'e.g. Categories or Products' },
       { key: 'logo', label: 'Banner image', type: 'image', wide: true },
       { key: 'order', label: 'Sort order', type: 'number', defaultValue: 1 },
       { key: 'active', label: 'Active', type: 'checkbox', defaultValue: true },
-    ]
-  }
-
-  if (section === 'sections') {
-    return [
-      { key: 'title', label: 'Section title', required: true },
-      {
-        key: 'type',
-        label: 'Source',
-        type: 'select',
-        options: ['Category', 'Brand', 'Tag', 'Featured', 'Newest', 'Offers'],
-        defaultValue: 'Category',
-      },
-      {
-        key: 'value',
-        label: 'Source value',
-        type: 'select',
-        options: ['', ...uniqueOptions([...categories, ...brands, ...tags])],
-      },
-      { key: 'count', label: 'Products to show', type: 'number', defaultValue: 4 },
-      { key: 'order', label: 'Sort order', type: 'number', defaultValue: 1 },
-      { key: 'active', label: 'Active', type: 'checkbox', defaultValue: true },
-    ]
-  }
-
-  if (section === 'pages') {
-    return [
-      { key: 'key', label: 'Page key', required: true, placeholder: 'return' },
-      { key: 'title', label: 'Page title', required: true },
-      { key: 'body', label: 'Content', type: 'textarea', rows: 14, wide: true },
-    ]
-  }
-
-  if (section === 'faqs') {
-    return [
-      { key: 'q', label: 'Question', required: true, wide: true },
-      { key: 'a', label: 'Answer', type: 'textarea', required: true, wide: true },
-      { key: 'order', label: 'Sort order', type: 'number', defaultValue: 1 },
-      { key: 'active', label: 'Active', type: 'checkbox', defaultValue: true },
-    ]
-  }
-
-  if (section === 'testimonials') {
-    return [
-      { key: 'name', label: 'Customer name', required: true },
-      { key: 'role', label: 'Role / location' },
-      { key: 'text', label: 'Testimonial', type: 'textarea', required: true, wide: true },
-      { key: 'rating', label: 'Rating (1-5)', type: 'number', defaultValue: 5 },
-      { key: 'logo', label: 'Photo', type: 'image' },
-      { key: 'order', label: 'Sort order', type: 'number', defaultValue: 1 },
-      { key: 'active', label: 'Active', type: 'checkbox', defaultValue: true },
-    ]
-  }
-
-  if (section === 'showrooms') {
-    return [
-      { key: 'name', label: 'Showroom name', required: true },
-      { key: 'address', label: 'Address', type: 'textarea', required: true, wide: true },
-      { key: 'phone', label: 'Phone' },
-      { key: 'hours', label: 'Opening hours' },
-      { key: 'map', label: 'Google Maps link', wide: true },
-      { key: 'active', label: 'Active', type: 'checkbox', defaultValue: true },
-    ]
-  }
-
-  if (section === 'gallery') {
-    return [
-      { key: 'title', label: 'Caption / title', required: true },
-      { key: 'logo', label: 'Image', type: 'image', required: true, wide: true },
-      { key: 'link', label: 'Link' },
-      { key: 'order', label: 'Sort order', type: 'number', defaultValue: 1 },
-      { key: 'active', label: 'Active', type: 'checkbox', defaultValue: true },
-    ]
-  }
-
-  if (section === 'purchases') {
-    return [
-      { key: 'date', label: 'Purchase date', type: 'date', defaultValue: today() },
-      { key: 'supplier', label: 'Supplier', type: 'select', options: ['', ...optionNames(db.suppliers)] },
-      { key: 'product', label: 'Product', type: 'select', options: ['', ...productNames] },
-      { key: 'qty', label: 'Quantity', type: 'number', required: true, defaultValue: 1 },
-      { key: 'cost', label: 'Unit cost (৳)', type: 'number', required: true },
-      { key: 'note', label: 'Note', type: 'textarea', wide: true },
-    ]
-  }
-
-  if (section === 'suppliers') {
-    return [
-      { key: 'name', label: 'Supplier name', required: true },
-      { key: 'phone', label: 'Phone' },
-      { key: 'email', label: 'Email', type: 'email' },
-      { key: 'address', label: 'Address', type: 'textarea', wide: true },
-      { key: 'note', label: 'Note', type: 'textarea', wide: true },
-    ]
-  }
-
-  if (section === 'serials') {
-    return [
-      { key: 'serial', label: 'Serial number', required: true },
-      { key: 'pid', label: 'Product', type: 'select', options: products, coerce: 'number' },
-      { key: 'customer', label: 'Customer name' },
-      { key: 'date', label: 'Sale date', type: 'date', defaultValue: today() },
-      { key: 'months', label: 'Warranty months', type: 'number', defaultValue: 12 },
-    ]
-  }
-
-  if (section === 'reviews') {
-    return [
-      { key: 'pid', label: 'Product', type: 'select', options: products, coerce: 'number' },
-      { key: 'user', label: 'Customer name', required: true },
-      { key: 'rating', label: 'Rating (1-5)', type: 'number', defaultValue: 5 },
-      { key: 'text', label: 'Review', type: 'textarea', required: true, wide: true },
-      { key: 'date', label: 'Date', type: 'date', defaultValue: today() },
-      {
-        key: 'status',
-        label: 'Status',
-        type: 'select',
-        options: ['Published', 'Pending', 'Hidden'],
-        defaultValue: 'Published',
-      },
-    ]
-  }
-
-  if (section === 'questions') {
-    return [
-      { key: 'pid', label: 'Product', type: 'select', options: products, coerce: 'number' },
-      { key: 'user', label: 'Customer name', required: true },
-      { key: 'q', label: 'Question', type: 'textarea', required: true, wide: true },
-      { key: 'answer', label: 'Answer', type: 'textarea', wide: true },
-      { key: 'date', label: 'Date', type: 'date', defaultValue: today() },
     ]
   }
 
@@ -511,16 +220,9 @@ export function defaultsFor(section, db) {
 
   if (section === 'products') {
     record.code = ''
-    record.specs = ''
     record.desc = ''
     record.features = ''
     record.images = []
-    record.active = true
-  }
-
-  if (section === 'staff') {
-    record.role = 'editor'
-    record.perms = [...ROLE_PERMISSIONS.editor]
     record.active = true
   }
 
@@ -548,7 +250,6 @@ export function cleanRecord(section, fields, raw) {
     }
   })
 
-  if (section === 'coupons') record.code = String(record.code || '').toUpperCase()
   if (section === 'products' && !record.code) {
     record.code = `BT-${String(record.cat || 'ITEM').slice(0, 3).toUpperCase()}-${Date.now()
       .toString()
@@ -562,8 +263,13 @@ export function validateRecord(fields, record, isNew) {
   for (const field of fields) {
     if (!field.required) continue
     const value = record[field.key]
-    if (value === '' || value === null || value === undefined) {
-      return `${field.label} is required.`
+    if (
+      value === '' ||
+      value === null ||
+      value === undefined ||
+      (Array.isArray(value) && value.length === 0)
+    ) {
+      return field.requiredMessage || `${field.label} is required.`
     }
   }
 
@@ -647,7 +353,7 @@ export function printInvoice(order, settings) {
     <div class="top"><div><h1>BrandTech</h1><div class="muted">Computers, components and gaming gear</div></div><div class="right"><b>INVOICE #${escapeHtml(order.id)}</b><div class="muted">${escapeHtml(order.date)}</div></div></div>
     <div class="grid"><div><h3>Customer</h3><b>${escapeHtml(ship.name || order.customer)}</b><div class="muted">${escapeHtml(order.email)}</div><div class="muted">${escapeHtml(ship.phone || '')}</div></div><div><h3>Ship to</h3>${escapeHtml(ship.address || '')}<div class="muted">${escapeHtml([ship.area, ship.upazila, ship.district, ship.division].filter(Boolean).join(', '))}</div></div></div>
     <table><thead><tr><th>#</th><th>Item</th><th>Qty</th><th>Price</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table>
-    <div class="totals"><div><span>Subtotal</span><span>${currency}${Number(order.sub || 0).toLocaleString('en-US')}</span></div><div><span>Discount</span><span>${currency}${Number(order.disc || 0).toLocaleString('en-US')}</span></div><div><span>Delivery</span><span>${currency}${Number(order.delivery || 0).toLocaleString('en-US')}</span></div><div><b>Total</b><b>${currency}${Number(order.total || 0).toLocaleString('en-US')}</b></div></div>
+    <div class="totals"><div><span>Subtotal</span><span>${currency}${Number(order.sub || 0).toLocaleString('en-US')}</span></div><div><span>Delivery</span><span>${currency}${Number(order.delivery || 0).toLocaleString('en-US')}</span></div><div><b>Total</b><b>${currency}${Number(order.total || 0).toLocaleString('en-US')}</b></div></div>
     <div class="foot"><span>Payment: ${escapeHtml(order.pay?.method || '-')} · ${escapeHtml(order.payStatus || '-')}${order.pay?.trx ? ` · Trx ${escapeHtml(order.pay.trx)}` : ''}</span><span>Thank you for shopping with BrandTech.</span></div>
     <script>window.onload=()=>{window.print()}</script>
   </body></html>`)
@@ -655,30 +361,6 @@ export function printInvoice(order, settings) {
   return true
 }
 
-export function downloadJson(filename, value) {
-  const blob = new Blob([JSON.stringify(value, null, 2)], {
-    type: 'application/json',
-  })
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = filename
-  document.body.appendChild(anchor)
-  anchor.click()
-  anchor.remove()
-  URL.revokeObjectURL(url)
-}
 
-export function downloadCsv(filename, rows) {
-  const escape = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`
-  const csv = rows.map((row) => row.map(escape).join(',')).join('\r\n')
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = filename
-  document.body.appendChild(anchor)
-  anchor.click()
-  anchor.remove()
-  URL.revokeObjectURL(url)
-}
+
+

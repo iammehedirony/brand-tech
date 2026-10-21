@@ -7,9 +7,6 @@ import {
   bannerCreateSchema,
   bannerUpdateSchema,
   cmsIdSchema,
-  faqCreateSchema,
-  faqUpdateSchema,
-  settingsSchema,
 } from '../validation/cmsSchemas.js'
 
 const router = Router()
@@ -27,10 +24,5 @@ router.patch(
   controller.updateBanner,
 )
 router.delete('/banners/:id', validateRequest({ params: cmsIdSchema }), controller.deleteBanner)
-router.post('/faqs', validateRequest({ body: faqCreateSchema }), controller.createFaq)
-router.patch('/faqs/:id', validateRequest({ params: cmsIdSchema, body: faqUpdateSchema }), controller.updateFaq)
-router.delete('/faqs/:id', validateRequest({ params: cmsIdSchema }), controller.deleteFaq)
-router.get('/settings', controller.getSettings)
-router.patch('/settings', validateRequest({ body: settingsSchema }), controller.updateSettings)
 
 export default router

@@ -15,7 +15,6 @@ export async function listAdminProducts() {
   return arrayOrEmpty(payload?.products).map(normalizeProduct).filter(Boolean)
 }
 
-export const getAdminSummary = () => data(api.get('/admin/dashboard/summary'))
 export const getAdminOrders = () => data(api.get('/admin/orders'))
 export const getAdminOrder = (id) => data(api.get(`/admin/orders/${id}`))
 export const updateAdminOrderStatus = ({ id, status, note }) =>
@@ -86,33 +85,5 @@ function validateBannerFile(file) {
   }
 }
 export const deleteAdminBanner = (id) => data(api.delete(`/admin/banners/${id}`))
-export const createAdminFaq = (payload) => data(api.post('/admin/faqs', payload))
-export const updateAdminFaq = ({ id, ...payload }) =>
-  data(api.patch(`/admin/faqs/${id}`, payload))
-export const deleteAdminFaq = (id) => data(api.delete(`/admin/faqs/${id}`))
-export const getAdminSettings = () => data(api.get('/admin/settings'))
-export const updateAdminSettings = (payload) => data(api.patch('/admin/settings', payload))
 
-export const updateAdminReviewStatus = ({ id, active }) =>
-  data(api.patch(`/admin/reviews/${id}/status`, { active }))
-export const deleteAdminReview = (id) => data(api.delete(`/admin/reviews/${id}`))
-export const updateAdminQuestion = ({ id, ...payload }) =>
-  data(api.patch(`/admin/questions/${id}`, payload))
 
-export const createAdminOffer = (payload) => data(api.post('/admin/offers', payload))
-export const updateAdminOffer = ({ id, ...payload }) =>
-  data(api.patch(`/admin/offers/${id}`, payload))
-export const deleteAdminOffer = (id) => data(api.delete(`/admin/offers/${id}`))
-export const createAdminCoupon = (payload) => data(api.post('/admin/coupons', payload))
-export const updateAdminCoupon = ({ id, ...payload }) =>
-  data(api.patch(`/admin/coupons/${id}`, payload))
-export const deleteAdminCoupon = (id) => data(api.delete(`/admin/coupons/${id}`))
-
-export const getAdminSalesReport = (params = {}) =>
-  data(api.get('/admin/reports/sales', { params }))
-export const getAdminOrdersReport = (params = {}) =>
-  data(api.get('/admin/reports/orders', { params }))
-export const getAdminProductsReport = (params = {}) =>
-  data(api.get('/admin/reports/products', { params }))
-export const getAdminLowStock = (params = {}) =>
-  data(api.get('/admin/products/low-stock', { params }))

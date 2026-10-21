@@ -9,10 +9,6 @@ const emptyCatalog = {
   brands: [],
   tags: [],
   banners: [],
-  sections: [],
-  reviews: [],
-  testimonials: [],
-  faqs: [],
   settings: {},
 }
 
@@ -26,11 +22,6 @@ function normalizeCatalog(value) {
     brands: Array.isArray(source.brands) ? source.brands : [],
     tags: Array.isArray(source.tags) ? source.tags : [],
     banners: Array.isArray(source.banners) ? source.banners : [],
-    sections: Array.isArray(source.sections) ? source.sections : [],
-    reviews: Array.isArray(source.reviews) ? source.reviews : [],
-    questions: Array.isArray(source.questions) ? source.questions : [],
-    testimonials: Array.isArray(source.testimonials) ? source.testimonials : [],
-    faqs: Array.isArray(source.faqs) ? source.faqs : [],
     settings: source.settings && typeof source.settings === 'object'
       ? source.settings
       : {},
@@ -57,3 +48,4 @@ export function useCatalogQuery() {
 }
 
 export default useCatalogQuery
+

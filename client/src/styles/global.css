@@ -2,7 +2,7 @@
 @config '../../tailwind.config.js';
 
 :root {
-  --bt-bg: #07070a;
+  --bt-bg: #000;
   --bt-text: #f4f4f6;
   --bt-muted: #a5a8b0;
   --bt-border: rgba(255, 255, 255, 0.13);
@@ -17,11 +17,7 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.14);
   --bt-glass-start: rgba(255, 255, 255, 0.1);
   --bt-glass-end: rgba(255, 255, 255, 0.035);
-  --bt-page-glow:
-    radial-gradient(640px 480px at 8% -5%, rgba(255, 106, 0, 0.31), transparent 62%),
-    radial-gradient(720px 560px at 105% 35%, rgba(255, 61, 0, 0.2), transparent 62%),
-    radial-gradient(620px 520px at 25% 108%, rgba(255, 138, 0, 0.19), transparent 62%),
-    linear-gradient(165deg, #0a0a0d, #121216);
+  --bt-page-glow: #000;
   --bt-radius: 16px;
   --bt-shell: 1240px;
 }

@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { categoryPath } from '../../data/navigation'
+import { subcategoriesForCategory } from '../../data/productTaxonomy'
 
 function categoryLink(category, params = {}) {
   const query = new URLSearchParams(params).toString()
@@ -8,13 +9,20 @@ function categoryLink(category, params = {}) {
 
 export default function MegaMenu({ category, products, left, onMouseEnter, onNavigate }) {
   const categoryProducts = products.filter((product) => product.cat === category.name)
-  const parts = new Map()
+  const partCounts = new Map()
   const brands = new Map()
 
   for (const product of categoryProducts) {
-    if (product.part) parts.set(product.part, (parts.get(product.part) || 0) + 1)
+    if (product.part) {
+      partCounts.set(product.part, (partCounts.get(product.part) || 0) + 1)
+    }
     if (product.brand) brands.set(product.brand, (brands.get(product.brand) || 0) + 1)
   }
+
+  const subcategories = subcategoriesForCategory(category)
+  const navigationItems = subcategories.length
+    ? subcategories
+    : [{ label: `All ${category.name}`, value: '' }]
 
   const topBrands = [...brands.entries()]
     .sort((first, second) => second[1] - first[1])
@@ -31,17 +39,17 @@ export default function MegaMenu({ category, products, left, onMouseEnter, onNav
       <div className="bt-mega-grid">
         <div>
           <h4>{category.name}</h4>
-          <Link className="bt-mega-link" to={categoryLink(category)} onClick={onNavigate}>
-            All {category.name} <small>{categoryProducts.length}</small>
-          </Link>
-          {[...parts.entries()].map(([part, count]) => (
+          {navigationItems.map((item) => (
             <Link
-              key={part}
+              key={item.value || 'all'}
               className="bt-mega-link"
-              to={categoryLink(category, { part })}
+              to={categoryLink(category, item.value ? { part: item.value } : {})}
               onClick={onNavigate}
             >
-              {part} <small>{count}</small>
+              {item.label}{' '}
+              <small>
+                {item.value ? partCounts.get(item.value) || 0 : categoryProducts.length}
+              </small>
             </Link>
           ))}
         </div>

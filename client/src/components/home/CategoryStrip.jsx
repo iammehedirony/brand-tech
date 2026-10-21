@@ -11,7 +11,7 @@ export default function CategoryStrip({ categories }) {
           to={categoryPath(category.name)}
           className="bt-category-tile"
         >
-          <Icon name={category.icon || 'grid'} size={26} />
+          <Icon name="grid" size={26} />
           <span>{category.name}</span>
         </Link>
       ))}

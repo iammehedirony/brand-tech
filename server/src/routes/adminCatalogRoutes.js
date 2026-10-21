@@ -39,14 +39,12 @@ router.patch('/products/:id/status', validateRequest({ params: productIdSchema, 
 
 router.post(
   '/categories',
-  uploadSingleImage,
   validateRequest({ body: taxonomyCreateSchema }),
   controller.categoryAdmin.create,
 )
 router.patch(
   '/categories/:id',
   validateRequest({ params: productIdSchema }),
-  uploadSingleImage,
   validateRequest({ body: taxonomyUpdateSchema }),
   controller.categoryAdmin.update,
 )

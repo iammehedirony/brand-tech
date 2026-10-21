@@ -15,6 +15,4 @@ export const getWishlist = catchAsync(async (request, response) => sendSuccess(r
 export const addWishlist = catchAsync(async (request, response) => sendSuccess(response, await service.addWishlist(userId(request), Number(request.params.productId)), 201))
 export const removeWishlist = catchAsync(async (request, response) => sendSuccess(response, await service.removeWishlist(userId(request), Number(request.params.productId))))
 
-export const getCompare = catchAsync(async (request, response) => sendSuccess(response, await service.listCompare(userId(request))))
-export const addCompare = catchAsync(async (request, response) => sendSuccess(response, await service.addCompare(userId(request), Number(request.params.productId)), 201))
-export const removeCompare = catchAsync(async (request, response) => sendSuccess(response, await service.removeCompare(userId(request), Number(request.params.productId))))
+

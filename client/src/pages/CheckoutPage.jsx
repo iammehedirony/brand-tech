@@ -34,9 +34,6 @@ export default function CheckoutPage() {
   const [form, setForm] = useState(() =>
     addressToForm(savedAddress, currentUser),
   )
-  const [couponCode, setCouponCode] = useState('')
-  const [coupon, setCoupon] = useState(null)
-  const [couponMessage, setCouponMessage] = useState('')
   const [payMethod, setPayMethod] = useState('COD')
   const [trx, setTrx] = useState('')
   const [note, setNote] = useState('')
@@ -47,7 +44,6 @@ export default function CheckoutPage() {
   const initializedFor = useRef(null)
   const {
     previewMutation,
-    couponMutation,
     orderMutation,
   } = useCheckoutMutations()
 
@@ -77,13 +73,12 @@ export default function CheckoutPage() {
   const totals = serverPricing
     ? {
         sub: serverPricing.subtotal,
-        disc: serverPricing.discount,
         delivery: serverPricing.deliveryFee,
         total: serverPricing.total,
         free: serverPricing.deliveryFee === 0,
         deliveryKnown: true,
       }
-    : { sub: subtotal, disc: 0, delivery: 0, total: subtotal, free: true, deliveryKnown: true }
+    : { sub: subtotal, delivery: 0, total: subtotal, free: true, deliveryKnown: true }
 
   useEffect(() => {
     if (!currentUser || !savedId || !cartLines.length) return
@@ -94,8 +89,6 @@ export default function CheckoutPage() {
         quantity: Number(line.quantity),
       })),
       shipping: { addressId: Number(savedId) },
-      ...(coupon?.code ? { couponCode: coupon.code } : {}),
-      deliveryFee: 0,
     }).then((result) => {
       if (active) {
         setServerPricing(result.pricing)
@@ -110,7 +103,7 @@ export default function CheckoutPage() {
     return () => {
       active = false
     }
-  }, [cartLines, coupon?.code, currentUser, previewMutation, savedId])
+  }, [cartLines, currentUser, previewMutation, savedId])
 
   if (!cartLines.length) {
     return (
@@ -142,8 +135,7 @@ export default function CheckoutPage() {
           </span>
           <h2>One account, faster checkout</h2>
           <p>
-            Sign in to confirm your delivery details, place the order and track
-            it from your account.
+            Sign in to confirm your delivery details and place your order.
           </p>
           <div className="bt-inline-actions">
             <Link
@@ -192,34 +184,6 @@ export default function CheckoutPage() {
     }))
   }
 
-  function applyCoupon() {
-    const items = cartLines.map((line) => ({
-      productId: Number(line.id || line.productId),
-      quantity: Number(line.quantity),
-    }))
-    couponMutation.mutate(
-      { code: couponCode, items },
-      {
-        onSuccess: (result) => {
-          setCoupon(result.coupon)
-          setServerPricing(result.pricing)
-          setCouponMessage(`${result.coupon.code} applied.`)
-        },
-        onError: (couponError) => {
-          setCoupon(null)
-          setServerPricing(null)
-          setCouponMessage(couponError.apiError?.message || couponError.message)
-        },
-      },
-    )
-  }
-
-  function removeCoupon() {
-    setCoupon(null)
-    setCouponCode('')
-    setCouponMessage('')
-  }
-
   function handleSubmit(event) {
     event.preventDefault()
     setError('')
@@ -260,9 +224,7 @@ export default function CheckoutPage() {
           quantity: Number(line.quantity),
         })),
         shipping: { addressId: Number(savedId), note: note.trim() },
-        ...(coupon?.code ? { couponCode: coupon.code } : {}),
-        deliveryFee: 0,
-        paymentMethod: payMethod === 'bKash' ? 'BKASH' : 'COD',
+          paymentMethod: payMethod === 'bKash' ? 'BKASH' : 'COD',
         ...(trx.trim() ? { transactionRef: trx.trim() } : {}),
       },
       {
@@ -516,52 +478,10 @@ export default function CheckoutPage() {
             ))}
           </div>
 
-          <div className="bt-coupon">
-            <label className="bt-label">
-              Coupon code
-              <div className="bt-coupon-row">
-                <input
-                  className="bt-input"
-                  value={couponCode}
-                  onChange={(event) => setCouponCode(event.target.value)}
-                  placeholder="Enter coupon code"
-                />
-                {coupon ? (
-                  <button
-                    type="button"
-                    className="bt-button is-light"
-                    onClick={removeCoupon}
-                  >
-                    Remove
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="bt-button is-light"
-                    onClick={applyCoupon}
-                  >
-                    Apply
-                  </button>
-                )}
-              </div>
-            </label>
-            {couponMessage ? (
-              <p className={coupon ? 'bt-form-help' : 'bt-form-error'}>
-                {couponMessage}
-              </p>
-            ) : null}
-          </div>
-
           <div className="bt-summary-row">
             <span>Subtotal</span>
             <b>{formatPrice(totals.sub, currency)}</b>
           </div>
-          {totals.disc ? (
-            <div className="bt-summary-row">
-              <span>Coupon ({coupon.code})</span>
-              <b>-{formatPrice(totals.disc, currency)}</b>
-            </div>
-          ) : null}
           <div className="bt-summary-row">
             <span>Delivery</span>
             <span>

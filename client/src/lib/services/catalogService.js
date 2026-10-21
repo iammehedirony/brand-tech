@@ -4,14 +4,28 @@ function arrayOrEmpty(value) {
   return Array.isArray(value) ? value : []
 }
 
+function normalizeSpecifications(value) {
+  return arrayOrEmpty(value)
+    .map((group) => ({
+      group: String(group?.group || group?.title || '').trim(),
+      items: arrayOrEmpty(group?.items)
+        .map((item) => ({
+          label: String(item?.label || item?.key || '').trim(),
+          value: String(item?.value || '').trim(),
+        }))
+        .filter((item) => item.label && item.value),
+    }))
+    .filter((group) => group.group && group.items.length)
+}
+
 export function normalizeProduct(product) {
   if (!product) return null
 
   return {
     ...product,
     desc: product.desc ?? product.description ?? '',
+    specifications: normalizeSpecifications(product.specifications),
     old: product.old ?? product.compareAtPrice ?? null,
-    specs: product.specs ?? product.specifications ?? {},
     cat: product.cat ?? product.category?.name ?? '',
     brand: typeof product.brand === 'object' ? product.brand?.name || '' : product.brand || '',
     images: arrayOrEmpty(product.images).map((image) =>
@@ -56,41 +70,38 @@ export async function fetchCategory(slug) {
 
 export async function fetchBrand(slug) {
   const response = await api.get(`/brands/${slug}`)
+  const brand = response.data.data.brand
   return {
-    ...response.data.data.brand,
-    products: normalizeProducts(response.data.data.brand?.products),
+    ...brand,
+    logo: brand.logo || brand.imageUrl,
+    products: normalizeProducts(brand?.products),
   }
 }
 
 export async function fetchCatalogSnapshot() {
-  const [categoriesResponse, productsResponse, brandsResponse, tagsResponse, homeResponse] =
+  const [categoriesResponse, productsResponse, brandsResponse, tagsResponse, bannersResponse] =
     await Promise.all([
       api.get('/categories'),
       api.get('/products', { params: { page: 1, limit: 100 } }),
       api.get('/brands'),
       api.get('/tags'),
-      api.get('/home'),
+      api.get('/banners'),
     ])
-  const home = homeResponse.data.data || {}
 
   return {
     categories: arrayOrEmpty(categoriesResponse.data.data?.categories),
     products: normalizeProducts(productsResponse.data.data?.products),
-    brands: arrayOrEmpty(brandsResponse.data.data?.brands),
+    brands: arrayOrEmpty(brandsResponse.data.data?.brands).map((brand) => ({
+      ...brand,
+      logo: brand.logo || brand.imageUrl,
+    })),
     tags: arrayOrEmpty(tagsResponse.data.data?.tags),
-    banners: arrayOrEmpty(home.banners).map((banner) => ({
+    banners: arrayOrEmpty(bannersResponse.data.data?.banners).map((banner) => ({
       ...banner,
       image: banner.image || banner.imageUrl,
       link: banner.link || banner.linkUrl,
       order: banner.order ?? banner.sortOrder,
     })),
-    sections: arrayOrEmpty(home.sections).map((section) => ({
-      ...section,
-      order: section.order ?? section.sortOrder,
-    })),
-    reviews: [],
-    testimonials: [],
-    faqs: [],
     settings: {},
   }
 }

@@ -19,7 +19,6 @@ export function getStoreCategories(db) {
             return {
               id: index + 1,
               name: category,
-              icon: 'grid',
             }
           }
 
@@ -30,7 +29,6 @@ export function getStoreCategories(db) {
           return {
             ...category,
             name: category.name.trim(),
-            icon: category.icon || 'grid',
           }
         })
         .filter(Boolean)

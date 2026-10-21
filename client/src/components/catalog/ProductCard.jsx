@@ -2,29 +2,24 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Icon from '../ui/Icon'
 import ProductVisual from './ProductVisual'
-import RatingStars from './RatingStars'
 import { useCart } from '../../hooks/useCart'
 import {
   getComparingPrice,
   getDiscountPercent,
-  getProductRating,
   getSellingPrice,
   getStockState,
-  isFlashActive,
   productPath,
 } from '../../lib/catalog'
 import { formatPrice } from '../../lib/format'
 
-export default function ProductCard({ product, db, settings }) {
+export default function ProductCard({ product, settings }) {
   const { addToCart, toggleWishlist, wishlist } = useCart()
   const [added, setAdded] = useState(false)
-  const price = getSellingPrice(product, settings)
-  const compareAt = getComparingPrice(product, settings)
-  const discount = getDiscountPercent(product, settings)
-  const rating = getProductRating(db, product.id)
+  const price = getSellingPrice(product)
+  const compareAt = getComparingPrice(product)
+  const discount = getDiscountPercent(product)
   const stock = getStockState(product, settings?.lowStock)
-  const flash = isFlashActive(product, settings)
-  const badge = flash ? 'Flash' : product.tag
+  const badge = product.tag
   const wished = wishlist.includes(Number(product.id))
   const outOfStock = stock.tone === 'out'
 
@@ -45,7 +40,7 @@ export default function ProductCard({ product, db, settings }) {
           <ProductVisual product={product} />
         </Link>
         {badge ? (
-          <span className={`bt-card-badge ${flash ? 'is-flash' : ''}`}>{badge}</span>
+          <span className="bt-card-badge">{badge}</span>
         ) : null}
         {discount ? (
           <span className="bt-card-discount">-{discount}%</span>
@@ -74,19 +69,6 @@ export default function ProductCard({ product, db, settings }) {
         <Link to={productPath(product)}>{product.name}</Link>
       </h3>
 
-      <div className="bt-card-rating">
-        {rating.count ? (
-          <RatingStars
-            rating={rating.average}
-            count={rating.count}
-            showValue
-            size={12}
-          />
-        ) : (
-          <span className="text-[11px] text-muted">No reviews yet</span>
-        )}
-      </div>
-
       <div className="bt-card-price">
         <b>{formatPrice(price, settings?.currency)}</b>
         {compareAt > price ? (
@@ -110,3 +92,4 @@ export default function ProductCard({ product, db, settings }) {
     </article>
   )
 }
+

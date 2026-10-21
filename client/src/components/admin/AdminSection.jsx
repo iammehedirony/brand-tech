@@ -3,29 +3,12 @@ import { ADMIN_NAV, moduleLabel } from '../../lib/admin'
 import Icon from '../ui/Icon'
 import AdminCollection from './AdminCollection'
 import AdminDashboard from './AdminDashboard'
-import {
-  AdminAlerts,
-  AdminBackup,
-  AdminHomepage,
-  AdminInventory,
-  AdminLog,
-  AdminMedia,
-  AdminPayments,
-  AdminReports,
-  AdminSettings,
-} from './AdminPages'
+import { AdminInventory, AdminPayments } from './AdminPages'
 
 const SPECIAL = {
   dashboard: AdminDashboard,
   inventory: AdminInventory,
   payments: AdminPayments,
-  reports: AdminReports,
-  settings: AdminSettings,
-  homepage: AdminHomepage,
-  media: AdminMedia,
-  backup: AdminBackup,
-  log: AdminLog,
-  alerts: AdminAlerts,
 }
 
 const KNOWN = new Set(ADMIN_NAV.flatMap((group) => group.items.map(([key]) => key)))

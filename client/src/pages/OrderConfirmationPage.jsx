@@ -35,8 +35,7 @@ export default function OrderConfirmationPage() {
         <h1>Thank you for your order</h1>
         <p>Order #{order.id} has been placed successfully.</p>
         <div className="bt-inline-actions">
-          <Link to={`/support/track-order?order=${order.id}`} className="bt-button">Track order</Link>
-          <Link to="/account" className="bt-button is-light">Go to account</Link>
+          <Link to="/account" className="bt-button">Go to account</Link>
         </div>
       </section>
 
@@ -62,7 +61,6 @@ export default function OrderConfirmationPage() {
         </div>
         <div className="bt-confirmation-totals">
           <span>Subtotal <b>{formatPrice(order.subtotal, db.settings?.currency)}</b></span>
-          <span>Discount <b>-{formatPrice(order.discount, db.settings?.currency)}</b></span>
           <span>Delivery <b>{formatPrice(order.deliveryFee, db.settings?.currency)}</b></span>
           <strong>Total <b>{formatPrice(order.total, db.settings?.currency)}</b></strong>
         </div>

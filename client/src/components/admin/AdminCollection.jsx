@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { useAuth } from '../../hooks/queries/useAuth'
 import { useAdminProducts } from '../../hooks/queries/useAdminResources'
 import { useCatalogQuery } from '../../hooks/queries/useCatalogQuery'
 import {
@@ -12,27 +11,19 @@ import {
 } from '../../lib/admin'
 import Icon from '../ui/Icon'
 import AdminForm from './AdminForm'
+import DeleteConfirmModal from './DeleteConfirmModal'
 import {
   createAdminBanner,
   createAdminBrand,
   createAdminCategory,
-  createAdminCoupon,
-  createAdminFaq,
   createAdminProduct,
   deleteAdminBanner,
   deleteAdminBrand,
   deleteAdminCategory,
-  deleteAdminFaq,
-  deleteAdminOffer,
-  deleteAdminCoupon,
   deleteAdminProduct,
-  createAdminOffer,
   updateAdminBanner,
   updateAdminBrand,
   updateAdminCategory,
-  updateAdminCoupon,
-  updateAdminFaq,
-  updateAdminOffer,
   updateAdminOrderStatus,
   updateAdminPaymentStatus,
   updateAdminProduct,
@@ -45,26 +36,9 @@ const SINGULAR = {
   categories: 'category',
   brands: 'brand',
   tags: 'tag',
-  builder: 'builder step',
   orders: 'order',
   customers: 'customer',
-  staff: 'staff account',
-  coupons: 'coupon',
-  offers: 'offer',
-  promos: 'promo card',
-  heroes: 'hero slide',
   banners: 'banner',
-  sections: 'home section',
-  pages: 'page',
-  faqs: 'FAQ',
-  testimonials: 'testimonial',
-  showrooms: 'showroom',
-  gallery: 'gallery item',
-  purchases: 'purchase',
-  suppliers: 'supplier',
-  serials: 'serial number',
-  reviews: 'review',
-  questions: 'question',
 }
 
 const NO_ADD = new Set(['orders'])
@@ -75,9 +49,6 @@ const backendSections = new Set([
   'categories',
   'brands',
   'banners',
-  'faqs',
-  'offers',
-  'coupons',
   'orders',
 ])
 
@@ -87,24 +58,6 @@ function slugify(value) {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '') || `item-${Date.now()}`
-}
-
-function builderPart(value) {
-  const map = {
-    CPU: 'CPU',
-    'CPU Cooler': 'COOLER',
-    Cooler: 'COOLER',
-    Motherboard: 'MOTHERBOARD',
-    RAM: 'MEMORY',
-    Memory: 'MEMORY',
-    Storage: 'STORAGE',
-    'Graphics Card': 'GPU',
-    GPU: 'GPU',
-    'Power Supply': 'PSU',
-    Casing: 'CASE',
-    Case: 'CASE',
-  }
-  return map[value] || value || 'OTHER'
 }
 
 const REMOTE_IMAGE = /^https?:\/\//i
@@ -125,11 +78,25 @@ function taxonomyFormData(record, section, files = {}) {
   formData.append('name', record.name || '')
   formData.append('slug', record.slug || slugify(record.name))
   formData.append('active', String(record.active !== false))
-  if (section !== 'brands') {
-    formData.append('description', record.description || '')
+  if (section === 'brands') {
+    if (files.logo) formData.append('image', files.logo)
+    else if (record.id && !record.logo) formData.append('removeImage', 'true')
   }
-  if (files.logo) formData.append('image', files.logo)
   return formData
+}
+
+function specificationPayload(value) {
+  return (Array.isArray(value) ? value : [])
+    .map((group) => ({
+      group: String(group?.group || '').trim(),
+      items: (Array.isArray(group?.items) ? group.items : [])
+        .map((item) => ({
+          label: String(item?.label || '').trim(),
+          value: String(item?.value || '').trim(),
+        }))
+        .filter((item) => item.label && item.value),
+    }))
+    .filter((group) => group.group && group.items.length)
 }
 
 function productFormData(record, db) {
@@ -153,16 +120,12 @@ function productFormData(record, db) {
   append('code', record.code || `BT-${Date.now().toString().slice(-6)}`)
   append('description', record.desc || record.description)
   append('features', record.features)
+  append('specifications', JSON.stringify(specificationPayload(record.specifications)))
   append('price', Number(record.price) || 0)
   formData.append('compareAtPrice', Number(record.old) > 0 ? String(Number(record.old)) : '')
   append('stock', Math.max(0, Number(record.stock) || 0))
   append('active', record.active !== false)
-  append('part', builderPart(record.part))
-  if (typeof record.specs === 'string') {
-    if (record.specs.trim()) append('specifications', record.specs)
-  } else if (record.specs && Object.keys(record.specs).length) {
-    append('specifications', JSON.stringify(record.specs))
-  }
+  append('part', record.part || 'OTHER')
   append('warranty', record.warranty)
   append('categoryId', category?.id ?? '')
   append('brandId', brand?.id ?? '')
@@ -175,19 +138,14 @@ function productFormData(record, db) {
 }
 
 function collectionFor(section) {
-  if (section === 'customers' || section === 'staff') return 'users'
+  if (section === 'customers') return 'users'
   return section
 }
 
 function rowsFor(section, db) {
   const rows = db[collectionFor(section)] || []
   if (section === 'customers') return rows.filter((user) => user.role === 'customer')
-  if (section === 'staff') return rows.filter((user) => user.role !== 'customer')
   return rows
-}
-
-function productName(db, id) {
-  return (db.products || []).find((product) => Number(product.id) === Number(id))?.name || 'Deleted product'
 }
 
 function activeBadge(value) {
@@ -225,13 +183,13 @@ function columnsFor(section, db, settings) {
         render: (row) => (
           <>
             <span className="main">{row.name}</span>
-            <span className="sub">{row.code || `#${row.id}`}{row.part ? ` · ${row.part}` : ''}</span>
+            <span className="sub">{row.code || `#${row.id}`}</span>
           </>
         ),
       },
       { label: 'Category', render: (row) => row.cat || '-' },
       { label: 'Brand', render: (row) => row.brand || '-' },
-      { label: 'Price', render: (row) => money(row.flash ? row.flashPrice : row.price, settings) },
+      { label: 'Price', render: (row) => money(row.price, settings) },
       {
         label: 'Stock',
         render: (row) => (
@@ -310,34 +268,9 @@ function columnsFor(section, db, settings) {
     ]
   }
 
-  if (section === 'staff') {
-    return [
-      {
-        label: 'Staff member',
-        render: (row) => (
-          <>
-            <span className="main">{row.name}</span>
-            <span className="sub">{row.email}</span>
-          </>
-        ),
-      },
-      { label: 'Role', render: (row) => <span className={`bt-adm-badge ${row.role === 'admin' ? 'o' : 'b'}`}>{row.role}</span> },
-      { label: 'Modules', render: (row) => `${(row.perms || []).length || 'All'} access` },
-      { label: 'Status', render: (row) => activeBadge(row.active) },
-    ]
-  }
-
   if (section === 'categories') {
     return [
-      {
-        label: 'Category',
-        render: (row) => (
-          <span className="bt-adm-inline">
-            <span className="bt-adm-thumb icon"><Icon name={row.icon || 'pc'} size={16} /></span>
-            <span className="main">{row.name}</span>
-          </span>
-        ),
-      },
+      { label: 'Category', render: (row) => <span className="main">{row.name}</span> },
       {
         label: 'Products',
         render: (row) => (db.products || []).filter((product) => product.cat === row.name).length,
@@ -360,7 +293,7 @@ function columnsFor(section, db, settings) {
         label: 'Products',
         render: (row) => (db.products || []).filter((product) => product.brand === row.name).length,
       },
-      { label: 'Order', render: (row) => row.order ?? '-' },
+      { label: 'Status', render: (row) => activeBadge(row.active) },
     ]
   }
 
@@ -371,82 +304,6 @@ function columnsFor(section, db, settings) {
         label: 'Products',
         render: (row) => (db.products || []).filter((product) => product.tag === row.name).length,
       },
-    ]
-  }
-
-  if (section === 'builder') {
-    return [
-      {
-        label: 'Step',
-        render: (row) => (
-          <span className="bt-adm-inline">
-            <span className="bt-adm-thumb icon"><Icon name={row.icon || 'cpu'} size={16} /></span>
-            <span className="main">{row.name}</span>
-          </span>
-        ),
-      },
-      {
-        label: 'Products',
-        render: (row) => (db.products || []).filter((product) => product.part === row.name).length,
-      },
-      { label: 'Max', render: (row) => row.max || 1 },
-    ]
-  }
-
-  if (section === 'coupons') {
-    return [
-      { label: 'Code', render: (row) => <span className="main">{row.code}</span> },
-      { label: 'Discount', render: (row) => `${row.percent}%` },
-      { label: 'Status', render: (row) => activeBadge(row.active) },
-    ]
-  }
-
-  if (section === 'offers') {
-    return [
-      {
-        label: '',
-        render: (row) =>
-          row.logo ? <img className="bt-adm-thumb" src={row.logo} alt="" /> : <span className="bt-adm-thumb icon"><Icon name="sparkles" size={16} /></span>,
-      },
-      {
-        label: 'Offer',
-        render: (row) => (
-          <>
-            <span className="main">{row.name}</span>
-            <span className="sub">{row.tag || row.desc?.slice(0, 44) || '-'}</span>
-          </>
-        ),
-      },
-      { label: 'Category', render: (row) => row.cat || '-' },
-      { label: 'Price', render: (row) => money(row.price, settings) },
-      { label: 'Ends', render: (row) => row.end || '-' },
-      { label: 'Status', render: (row) => activeBadge(row.active) },
-    ]
-  }
-
-  if (section === 'promos') {
-    return [
-      {
-        label: 'Promo',
-        render: (row) => (
-          <>
-            <span className="main">{row.title}</span>
-            <span className="sub">{row.tag || row.btn || '-'}</span>
-          </>
-        ),
-      },
-      { label: 'Style', render: (row) => `${row.kind || 'side'} · ${row.bg || 'orange'}` },
-      { label: 'Order', render: (row) => row.order ?? '-' },
-      { label: 'Status', render: (row) => activeBadge(row.active) },
-    ]
-  }
-
-  if (section === 'heroes') {
-    return [
-      { label: 'Headline', render: (row) => <span className="main">{row.title}</span> },
-      { label: 'Align', render: (row) => row.align || 'left' },
-      { label: 'Order', render: (row) => row.order ?? '-' },
-      { label: 'Status', render: (row) => activeBadge(row.active) },
     ]
   }
 
@@ -467,134 +324,6 @@ function columnsFor(section, db, settings) {
     ]
   }
 
-  if (section === 'sections') {
-    return [
-      { label: 'Section', render: (row) => <span className="main">{row.title}</span> },
-      {
-        label: 'Source',
-        render: (row) => (
-          <>
-            <span>{row.type}</span>
-            <span className="sub">{row.value || '-'}</span>
-          </>
-        ),
-      },
-      { label: 'Products', render: (row) => row.count ?? '-' },
-      { label: 'Order', render: (row) => row.order ?? '-' },
-      { label: 'Status', render: (row) => activeBadge(row.active) },
-    ]
-  }
-
-  if (section === 'pages') {
-    return [
-      { label: 'Page', render: (row) => <span className="main">{row.title}</span> },
-      { label: 'Key', render: (row) => <code>{row.key}</code> },
-      { label: 'Content', render: (row) => `${String(row.body || '').length} characters` },
-    ]
-  }
-
-  if (section === 'faqs') {
-    return [
-      { label: 'Question', render: (row) => <span className="main">{row.q}</span> },
-      { label: 'Answer', render: (row) => String(row.a || '').slice(0, 90) },
-      { label: 'Order', render: (row) => row.order ?? '-' },
-      { label: 'Status', render: (row) => activeBadge(row.active) },
-    ]
-  }
-
-  if (section === 'testimonials') {
-    return [
-      { label: 'Customer', render: (row) => <><span className="main">{row.name}</span><span className="sub">{row.role || '-'}</span></> },
-      { label: 'Rating', render: (row) => `${row.rating || 0} / 5` },
-      { label: 'Quote', render: (row) => String(row.text || '').slice(0, 90) },
-      { label: 'Status', render: (row) => activeBadge(row.active) },
-    ]
-  }
-
-  if (section === 'showrooms') {
-    return [
-      { label: 'Showroom', render: (row) => <span className="main">{row.name}</span> },
-      { label: 'Phone', render: (row) => row.phone || '-' },
-      { label: 'Address', render: (row) => row.address || '-' },
-      { label: 'Hours', render: (row) => row.hours || '-' },
-    ]
-  }
-
-  if (section === 'gallery') {
-    return [
-      {
-        label: '',
-        render: (row) => row.logo ? <img className="bt-adm-thumb" src={row.logo} alt="" /> : <span className="bt-adm-thumb icon"><Icon name="image" size={15} /></span>,
-      },
-      { label: 'Caption', render: (row) => <span className="main">{row.title}</span> },
-      { label: 'Order', render: (row) => row.order ?? '-' },
-      { label: 'Status', render: (row) => activeBadge(row.active) },
-    ]
-  }
-
-  if (section === 'purchases') {
-    return [
-      { label: 'Date', render: (row) => row.date || '-' },
-      { label: 'Supplier', render: (row) => row.supplier || '-' },
-      { label: 'Product', render: (row) => row.product || '-' },
-      { label: 'Qty', render: (row) => row.qty },
-      { label: 'Unit cost', render: (row) => money(row.cost, settings) },
-      { label: 'Total', render: (row) => money(Number(row.qty) * Number(row.cost), settings) },
-    ]
-  }
-
-  if (section === 'suppliers') {
-    return [
-      { label: 'Supplier', render: (row) => <span className="main">{row.name}</span> },
-      { label: 'Phone', render: (row) => row.phone || '-' },
-      { label: 'Email', render: (row) => row.email || '-' },
-      { label: 'Note', render: (row) => row.note || '-' },
-    ]
-  }
-
-  if (section === 'serials') {
-    return [
-      { label: 'Serial', render: (row) => <span className="main">{row.serial}</span> },
-      { label: 'Product', render: (row) => row.product || productName(db, row.pid) },
-      { label: 'Customer', render: (row) => row.customer || '-' },
-      { label: 'Sold', render: (row) => row.date || '-' },
-      { label: 'Warranty', render: (row) => `${row.months || 0} months` },
-    ]
-  }
-
-  if (section === 'reviews') {
-    return [
-      {
-        label: 'Review',
-        render: (row) => (
-          <>
-            <span className="main">{productName(db, row.pid)}</span>
-            <span className="sub">by {row.user} · {row.date}</span>
-          </>
-        ),
-      },
-      { label: 'Rating', render: (row) => `${row.rating || 0} / 5` },
-      { label: 'Text', render: (row) => String(row.text || '').slice(0, 80) },
-      { label: 'Status', render: (row) => statusBadge(row.status) },
-    ]
-  }
-
-  if (section === 'questions') {
-    return [
-      {
-        label: 'Question',
-        render: (row) => (
-          <>
-            <span className="main">{productName(db, row.pid)}</span>
-            <span className="sub">by {row.user} · {row.date}</span>
-          </>
-        ),
-      },
-      { label: 'Question', render: (row) => String(row.q || '').slice(0, 90) },
-      { label: 'Answer', render: (row) => (row.answer ? <span className="bt-adm-badge g">Answered</span> : <span className="bt-adm-badge o">Waiting</span>) },
-    ]
-  }
-
   return [
     { label: 'Name', render: (row) => <span className="main">{row.name || row.title || row.id}</span> },
     { label: 'Date', render: (row) => row.date || '-' },
@@ -608,12 +337,13 @@ export default function AdminCollection({ section }) {
     () => (adminProducts.data ? { ...db, products: adminProducts.data } : db),
     [db, adminProducts.data],
   )
-  const { currentUser } = useAuth()
   const { notify } = useOutletContext()
   const queryClient = useQueryClient()
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState(null)
   const [formOpen, setFormOpen] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState(null)
+  const [deleting, setDeleting] = useState(false)
 
   const rows = useMemo(() => sortRows(rowsFor(section, viewDb), section), [section, viewDb])
   const columns = useMemo(() => columnsFor(section, viewDb, viewDb.settings), [section, viewDb])
@@ -623,14 +353,8 @@ export default function AdminCollection({ section }) {
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase()
     if (!term) return rows
-    return rows.filter((row) => {
-      const extra =
-        section === 'reviews' || section === 'questions' || section === 'serials'
-          ? productName(viewDb, row.pid)
-          : ''
-      return `${JSON.stringify(row)} ${extra}`.toLowerCase().includes(term)
-    })
-  }, [query, rows, section, viewDb])
+    return rows.filter((row) => JSON.stringify(row).toLowerCase().includes(term))
+  }, [query, rows])
 
   function openNew() {
     setEditing(null)
@@ -678,29 +402,6 @@ export default function AdminCollection({ section }) {
         if (!record.id && !files.logo) throw new Error('A banner image is required.')
         if (record.id) await updateAdminBanner({ id: record.id, file: files.logo, ...payload })
         else await createAdminBanner({ file: files.logo, ...payload })
-      } else if (section === 'faqs') {
-        const payload = {
-          question: record.q || record.question,
-          answer: record.a || record.answer,
-          active: record.active !== false,
-          sortOrder: Number(record.order) || 0,
-        }
-        if (record.id) await updateAdminFaq({ id: record.id, ...payload })
-        else await createAdminFaq(payload)
-      } else if (section === 'offers') {
-        const payload = {
-          name: record.name,
-          description: record.desc || null,
-          percentOff: Number(record.percent) || null,
-          amountOff: null,
-          startsAt: record.start || new Date().toISOString(),
-          endsAt: record.end || new Date(Date.now() + 86400000).toISOString(),
-          active: record.active !== false,
-          productIds: [],
-          categoryIds: [],
-        }
-        if (record.id) await updateAdminOffer({ id: record.id, ...payload })
-        else await createAdminOffer(payload)
       } else if (section === 'orders') {
         const statusMap = {
           Pending: 'PENDING',
@@ -713,7 +414,6 @@ export default function AdminCollection({ section }) {
           Unpaid: 'UNPAID',
           'Awaiting verification': 'AWAITING_VERIFICATION',
           Paid: 'PAID',
-          Refunded: 'REFUNDED',
         }
         if (record.status) {
           await updateAdminOrderStatus({
@@ -729,24 +429,10 @@ export default function AdminCollection({ section }) {
             note: record.note,
           })
         }
-      } else if (section === 'coupons') {
-        const payload = {
-          code: record.code,
-          percentOff: Number(record.percent) || null,
-          amountOff: null,
-          minOrderValue: Number(record.minOrderValue) || 0,
-          maxUses: record.maxUses ? Number(record.maxUses) : null,
-          perUserLimit: record.perUserLimit ? Number(record.perUserLimit) : null,
-          active: record.active !== false,
-        }
-        if (record.id) await updateAdminCoupon({ id: record.id, ...payload })
-        else await createAdminCoupon(payload)
       }
       await queryClient.invalidateQueries({ queryKey: queryKeys.catalog.snapshot })
       await queryClient.invalidateQueries({ queryKey: queryKeys.admin.products })
       await queryClient.invalidateQueries({ queryKey: queryKeys.admin.orders })
-      await queryClient.invalidateQueries({ queryKey: queryKeys.admin.summary })
-      await queryClient.invalidateQueries({ queryKey: queryKeys.cms.home })
       setFormOpen(false)
       notify(`${singular.charAt(0).toUpperCase()}${singular.slice(1)} saved on the server.`)
       return
@@ -755,36 +441,32 @@ export default function AdminCollection({ section }) {
     throw new Error(`The ${singular} editor is not connected to a backend endpoint yet.`)
   }
 
-  async function removeRecord(row) {
-    const root = section === 'staff' && Number(row.id) === 1
-    const self = section === 'staff' && Number(row.id) === Number(currentUser.id)
-    if (root || self) {
-      notify('The root admin and your own account cannot be deleted.')
-      return
-    }
+  async function confirmDelete() {
+    if (!deleteTarget) return
+    const row = deleteTarget
     const name = row.name || row.title || row.code || row.id
-    if (!window.confirm(`Delete ${singular} “${name}”? This cannot be undone.`)) return
 
+    setDeleting(true)
     try {
-      if (backendSections.has(section)) {
       if (section === 'products') await deleteAdminProduct(row.id)
       else if (section === 'categories') await deleteAdminCategory(row.id)
       else if (section === 'brands') await deleteAdminBrand(row.id)
       else if (section === 'banners') await deleteAdminBanner(row.id)
-      else if (section === 'faqs') await deleteAdminFaq(row.id)
-      else if (section === 'offers') await deleteAdminOffer(row.id)
-      else if (section === 'coupons') await deleteAdminCoupon(row.id)
       else throw new Error(`Deleting ${singular} is not supported by the backend.`)
+
       await queryClient.invalidateQueries({ queryKey: queryKeys.catalog.snapshot })
       await queryClient.invalidateQueries({ queryKey: queryKeys.admin.products })
-      await queryClient.invalidateQueries({ queryKey: queryKeys.cms.home })
-        notify(`${name} deleted on the server.`)
-        return
-      }
-      throw new Error(`The ${singular} editor is not connected to a backend endpoint yet.`)
+      notify(`${name} deleted on the server.`)
     } catch (error) {
       notify(error.apiError?.message || error.message)
+    } finally {
+      setDeleting(false)
+      setDeleteTarget(null)
     }
+  }
+
+  function closeDelete() {
+    if (!deleting) setDeleteTarget(null)
   }
 
   async function toggleActive(row) {
@@ -793,13 +475,11 @@ export default function AdminCollection({ section }) {
       if (backendSections.has(section)) {
       if (section === 'products') await updateAdminProductStatus({ id: row.id, active: row.active === false })
       else if (section === 'banners') await updateAdminBanner({ id: row.id, active: row.active === false })
-      else if (section === 'faqs') await updateAdminFaq({ id: row.id, active: row.active === false })
       else if (section === 'categories') await updateAdminCategory({ id: row.id, active: row.active === false })
       else if (section === 'brands') await updateAdminBrand({ id: row.id, active: row.active === false })
       else throw new Error(`Publishing ${singular} is not supported by the backend.`)
       await queryClient.invalidateQueries({ queryKey: queryKeys.catalog.snapshot })
       await queryClient.invalidateQueries({ queryKey: queryKeys.admin.products })
-      await queryClient.invalidateQueries({ queryKey: queryKeys.cms.home })
         notify(row.active === false ? 'Published on the storefront.' : 'Hidden from the storefront.')
         return
       }
@@ -873,9 +553,8 @@ export default function AdminCollection({ section }) {
                         <Icon name="edit" size={12} />
                         Edit
                       </button>
-                      {NO_DELETE.has(section) ||
-                      (section === 'staff' && (Number(row.id) === 1 || Number(row.id) === Number(currentUser.id))) ? null : (
-                        <button className="bt-adm-btn sm d" type="button" onClick={() => removeRecord(row)}>
+                      {NO_DELETE.has(section) ? null : (
+                        <button className="bt-adm-btn sm d" type="button" onClick={() => setDeleteTarget(row)}>
                           <Icon name="trash" size={12} />
                         </button>
                       )}
@@ -904,6 +583,19 @@ export default function AdminCollection({ section }) {
           title={`${editing ? 'Edit' : 'Add'} ${singular}`}
         />
       ) : null}
+
+      {deleteTarget ? (
+        <DeleteConfirmModal
+          title={`Delete ${singular}?`}
+          name={deleteTarget.name || deleteTarget.title || deleteTarget.code || deleteTarget.id}
+          itemLabel={singular}
+          busy={deleting}
+          onCancel={closeDelete}
+          onConfirm={confirmDelete}
+        />
+      ) : null}
     </>
   )
 }
+
+

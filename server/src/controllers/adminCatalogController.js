@@ -75,8 +75,12 @@ async function uploadProductImages(files, folder, startIndex, altText) {
 
 export const createProduct = catchAsync(async (request, response) => {
   const existingImages = request.body.existingImages ?? request.body.images ?? []
+  const files = request.files || []
+  if (existingImages.length + files.length === 0) {
+    throw new AppError('At least one product image is required.', 400)
+  }
   const uploaded = await uploadProductImages(
-    request.files || [],
+    files,
     'brandtech/products',
     existingImages.length,
     request.body.name,
@@ -107,14 +111,19 @@ export const updateProduct = catchAsync(async (request, response) => {
     ...data
   } = request.body
   const keepImages = [...(existingImages ?? images ?? [])]
+  const files = request.files || []
   const replaceImages =
     existingImages !== undefined ||
     images !== undefined ||
-    (request.files || []).length > 0
+    files.length > 0
+
+  if (replaceImages && keepImages.length === 0 && files.length === 0) {
+    throw new AppError('At least one product image is required.', 400)
+  }
 
   const uploaded = replaceImages
     ? await uploadProductImages(
-        request.files || [],
+        files,
         `brandtech/products/${request.params.id}`,
         keepImages.length,
         request.body.name,
@@ -198,9 +207,8 @@ export const updateProductStatus = catchAsync(async (request, response) => {
   return sendSuccess(response, { product })
 })
 
-function taxonomyFolder(model, id) {
-  const plural = model === 'category' ? 'categories' : 'brands'
-  return id ? `brandtech/${plural}/${id}` : `brandtech/${plural}`
+function brandFolder(id) {
+  return id ? `brandtech/brands/${id}` : 'brandtech/brands'
 }
 
 async function uploadTaxonomyImage(file, folder) {
@@ -211,13 +219,13 @@ async function uploadTaxonomyImage(file, folder) {
   }
 }
 
-function taxonomyController(model, singular) {
+function taxonomyController(model, singular, { withImage = false } = {}) {
   return {
     create: catchAsync(async (request, response) => {
       let uploaded
       try {
-        if (request.file) {
-          uploaded = await uploadTaxonomyImage(request.file, taxonomyFolder(model))
+        if (withImage && request.file) {
+          uploaded = await uploadTaxonomyImage(request.file, brandFolder())
         }
         const record = await prisma[model].create({
           data: { ...request.body, ...uploaded },
@@ -234,19 +242,25 @@ function taxonomyController(model, singular) {
       })
       if (!current) throw new AppError(`${singular} not found.`, 404)
 
+      const { removeImage, ...body } = request.body
+      const shouldRemoveImage = withImage && removeImage === true && !request.file
       let uploaded
       try {
-        if (request.file) {
+        if (withImage && request.file) {
           uploaded = await uploadTaxonomyImage(
             request.file,
-            taxonomyFolder(model, request.params.id),
+            brandFolder(request.params.id),
           )
         }
         const record = await prisma[model].update({
           where: { id: request.params.id },
-          data: { ...request.body, ...uploaded },
+          data: {
+            ...body,
+            ...uploaded,
+            ...(shouldRemoveImage ? { imageUrl: null, imagePublicId: null } : {}),
+          },
         })
-        if (uploaded) await destroyAsset(current.imagePublicId)
+        if (uploaded || shouldRemoveImage) await destroyAsset(current.imagePublicId)
         return sendSuccess(response, { [singular]: record })
       } catch (error) {
         if (uploaded) await destroyAsset(uploaded.imagePublicId)
@@ -265,7 +279,7 @@ function taxonomyController(model, singular) {
           409,
         )
       }
-      await destroyAssets([record.imagePublicId])
+      if (withImage) await destroyAssets([record.imagePublicId])
       await prisma[model].delete({ where: { id: request.params.id } })
       return sendSuccess(response, { message: `${singular} deleted successfully.` })
     }),
@@ -273,4 +287,4 @@ function taxonomyController(model, singular) {
 }
 
 export const categoryAdmin = taxonomyController('category', 'category')
-export const brandAdmin = taxonomyController('brand', 'brand')
+export const brandAdmin = taxonomyController('brand', 'brand', { withImage: true })

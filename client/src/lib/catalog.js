@@ -29,35 +29,17 @@ export function getStoreProduct(db, value) {
   return getStoreProducts(db).find((product) => Number(product.id) === id) || null
 }
 
-export function getFlashEndMs(settings) {
-  const time = Date.parse(String(settings?.flashEnd || '').replace(' ', 'T'))
-  return Number.isFinite(time) ? time : 0
+export function getSellingPrice(product) {
+  return Number(product?.price) || 0
 }
 
-export function isFlashActive(product, settings, now = Date.now()) {
-  return Boolean(
-    product?.flash &&
-      Number(product.flashPrice) > 0 &&
-      Number(product.flashPrice) < Number(product.price) &&
-      now < getFlashEndMs(settings),
-  )
+export function getComparingPrice(product) {
+  return Number(product?.old) || 0
 }
 
-export function getSellingPrice(product, settings, now = Date.now()) {
-  return isFlashActive(product, settings, now)
-    ? Number(product.flashPrice)
-    : Number(product.price) || 0
-}
-
-export function getComparingPrice(product, settings, now = Date.now()) {
-  return isFlashActive(product, settings, now)
-    ? Number(product.price) || 0
-    : Number(product.old) || 0
-}
-
-export function getDiscountPercent(product, settings, now = Date.now()) {
-  const price = getSellingPrice(product, settings, now)
-  const compareAt = getComparingPrice(product, settings, now)
+export function getDiscountPercent(product) {
+  const price = getSellingPrice(product)
+  const compareAt = getComparingPrice(product)
   return compareAt > price ? Math.round(((compareAt - price) / compareAt) * 100) : 0
 }
 
@@ -68,66 +50,6 @@ export function getStockState(product, lowStock = 5) {
     return { label: `Only ${stock} left`, tone: 'low' }
   }
   return { label: 'In stock', tone: 'in' }
-}
-
-export function getProductReviews(db, productId) {
-  return (db?.reviews || [])
-    .filter(
-      (review) =>
-        Number(review.pid) === Number(productId) &&
-        review.status !== 'Hidden',
-    )
-    .slice()
-    .reverse()
-}
-
-export function getProductQuestions(db, productId) {
-  return (db?.questions || [])
-    .filter((question) => Number(question.pid) === Number(productId))
-    .slice()
-    .reverse()
-}
-
-export function getProductRating(db, productId) {
-  const reviews = getProductReviews(db, productId)
-  const average = reviews.length
-    ? reviews.reduce((sum, review) => sum + Number(review.rating || 0), 0) /
-      reviews.length
-    : 0
-
-  return { average, count: reviews.length, reviews }
-}
-
-export function parseSpecs(value) {
-  const groups = []
-  let current = null
-
-  String(value || '')
-    .split('\n')
-    .forEach((rawLine) => {
-      const line = rawLine.trim()
-      if (!line) return
-
-      if (line.startsWith('##')) {
-        current = { name: line.slice(2).trim(), rows: [] }
-        groups.push(current)
-        return
-      }
-
-      if (!current) {
-        current = { name: 'Details', rows: [] }
-        groups.push(current)
-      }
-
-      const separator = line.indexOf(':')
-      current.rows.push(
-        separator < 0
-          ? ['', line]
-          : [line.slice(0, separator).trim(), line.slice(separator + 1).trim()],
-      )
-    })
-
-  return groups
 }
 
 function levenshtein(first, second) {
@@ -158,8 +80,8 @@ export function matchesProductQuery(product, query) {
 
   const haystack =
     `${product.name} ${product.brand} ${product.cat} ${product.code || ''} ${
-      product.part || ''
-    } ${product.tag || ''}`.toLowerCase()
+      product.tag || ''
+    }`.toLowerCase()
   const words = haystack.split(/[^a-z0-9]+/).filter(Boolean)
 
   return normalizedQuery
@@ -185,10 +107,7 @@ export function filterProducts(
     stockOnly = false,
     min = '',
     max = '',
-    spec = '',
     query = '',
-    settings,
-    now = Date.now(),
   } = {},
 ) {
   return products.filter((product) => {
@@ -199,33 +118,18 @@ export function filterProducts(
     if (stockOnly && Number(product.stock) <= 0) return false
     if (!matchesProductQuery(product, query)) return false
 
-    const price = getSellingPrice(product, settings, now)
+    const price = getSellingPrice(product)
     if (min !== '' && price < Number(min)) return false
     if (max !== '' && price > Number(max)) return false
-
-    if (spec) {
-      const specText = [
-        product.specs,
-        product.features,
-        product.desc,
-        product.socket,
-        product.ddr,
-        product.form,
-      ]
-        .join(' ')
-        .toLowerCase()
-
-      if (!specText.includes(String(spec).toLowerCase())) return false
-    }
 
     return true
   })
 }
 
-export function sortProducts(products, sort, settings, now = Date.now()) {
+export function sortProducts(products, sort) {
   const sorted = products.slice()
-  const priceOf = (product) => getSellingPrice(product, settings, now)
-  const discountOf = (product) => getDiscountPercent(product, settings, now)
+  const priceOf = (product) => getSellingPrice(product)
+  const discountOf = (product) => getDiscountPercent(product)
 
   if (sort === 'pl') sorted.sort((first, second) => priceOf(first) - priceOf(second))
   else if (sort === 'ph') sorted.sort((first, second) => priceOf(second) - priceOf(first))
@@ -253,33 +157,9 @@ export function getSimilarProducts(products, product, limit = 4) {
     .sort(
       (first, second) =>
         Number(second.brand === product.brand) -
-          Number(first.brand === product.brand) ||
-        Number(second.part === product.part) -
-          Number(first.part === product.part),
+        Number(first.brand === product.brand),
     )
     .slice(0, limit)
-}
-
-export function getSectionProducts(db, section, settings, limit = 4) {
-  const products = getStoreProducts(db)
-  const filtered = products.filter((product) => {
-    if (section.type === 'Category') return product.cat === section.value
-    if (section.type === 'Brand') return product.brand === section.value
-    if (section.type === 'Tag') return product.tag === section.value
-    return isFlashActive(product, settings)
-  })
-
-  return filtered.slice(0, limit)
-}
-
-export function getFlashProducts(db, settings, now = Date.now()) {
-  return getStoreProducts(db).filter((product) =>
-    isFlashActive(product, settings, now),
-  )
-}
-
-export function getOfferProducts(db) {
-  return getStoreProducts(db).filter((product) => Number(product.old) > 0)
 }
 
 export function getProductCounts(db) {
@@ -294,15 +174,3 @@ export function getProductCounts(db) {
   )
 }
 
-export function formatCountdown(target, now = Date.now()) {
-  const remaining = Math.max(0, Number(target) - now)
-  if (remaining <= 0) return ''
-
-  const totalSeconds = Math.floor(remaining / 1000)
-  const days = Math.floor(totalSeconds / 86400)
-  const hours = String(Math.floor((totalSeconds % 86400) / 3600)).padStart(2, '0')
-  const minutes = String(Math.floor((totalSeconds % 3600) / 60)).padStart(2, '0')
-  const seconds = String(totalSeconds % 60).padStart(2, '0')
-
-  return `${days}d ${hours}:${minutes}:${seconds}`
-}

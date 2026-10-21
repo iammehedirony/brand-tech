@@ -67,17 +67,4 @@ export async function removeWishlist(productId) {
   return (response.data.data.products || []).map(normalizeProduct).filter(Boolean)
 }
 
-export async function fetchCompare() {
-  const response = await api.get('/compare')
-  return (response.data.data.products || []).map(normalizeProduct).filter(Boolean)
-}
 
-export async function addCompare(productId) {
-  const response = await api.post(`/compare/${productId}`)
-  return (response.data.data.products || []).map(normalizeProduct).filter(Boolean)
-}
-
-export async function removeCompare(productId) {
-  const response = await api.delete(`/compare/${productId}`)
-  return (response.data.data.products || []).map(normalizeProduct).filter(Boolean)
-}

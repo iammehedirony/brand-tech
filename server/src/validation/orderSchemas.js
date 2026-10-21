@@ -12,8 +12,6 @@ const shipping = z.object({
 
 export const checkoutPreviewSchema = z.object({
   items: items.optional(),
-  couponCode: z.string().trim().min(3).max(50).optional(),
-  deliveryFee: z.coerce.number().nonnegative().max(100000).default(0),
 })
 
 export const orderCreateSchema = checkoutPreviewSchema.extend({
@@ -31,6 +29,6 @@ export const orderStatusSchema = z.object({
   note: z.string().trim().max(500).optional(),
 })
 export const paymentStatusSchema = z.object({
-  paymentStatus: z.enum(['UNPAID', 'AWAITING_VERIFICATION', 'PAID', 'REFUNDED']),
+  paymentStatus: z.enum(['UNPAID', 'AWAITING_VERIFICATION', 'PAID']),
   note: z.string().trim().max(500).optional(),
 })

@@ -1,7 +1,13 @@
-import { Link } from 'react-router-dom'
+import { useEffect, useRef } from 'react'
+import {
+  motion,
+  useInView,
+  useMotionValue,
+  useReducedMotion,
+  useSpring,
+  useTransform,
+} from 'framer-motion'
 import Icon from '../ui/Icon'
-import RatingStars from '../catalog/RatingStars'
-import { categoryPath } from '../../data/navigation'
 import { formatNumber } from '../../lib/format'
 
 const WHY_ITEMS = [
@@ -13,12 +19,7 @@ const WHY_ITEMS = [
   [
     'truck',
     'Delivery across Bangladesh',
-    'Order tracking from the moment you place your order.',
-  ],
-  [
-    'cpu',
-    'PC build help',
-    'Use the PC Builder, or ask us to check that your parts fit.',
+    'Reliable delivery from the moment you place your order.',
   ],
   [
     'user',
@@ -27,54 +28,80 @@ const WHY_ITEMS = [
   ],
 ]
 
-const PERKS = [
-  ['truck', 'Nationwide delivery', 'Dhaka in 24 hours'],
-  ['shield', 'Official warranty', 'Genuine products only'],
-  ['card', 'Easy payment', 'bKash, Nagad, card, EMI'],
-  ['headphones', 'Support', '10am to 9pm, every day'],
+const STATS = [
+  { value: 5000, suffix: '+', label: 'Happy customers' },
+  { value: 12000, suffix: '+', label: 'Orders delivered' },
+  { value: 22, suffix: '', label: 'Trusted brands' },
 ]
 
-export default function TrustSections({ db, settings, productCount, brandCount }) {
-  const reviewCards = db.reviews
-    .filter((review) => review.status !== 'Hidden' && Number(review.rating) >= 4)
-    .slice(-8)
-    .map((review) => ({
-      name: review.user,
-      text: review.text,
-      rating: Number(review.rating),
-      product: db.products.find((product) => product.id === review.pid)?.name,
-    }))
+function CountUp({ value, suffix, start }) {
+  const reduceMotion = useReducedMotion()
+  const motionValue = useMotionValue(0)
+  const spring = useSpring(motionValue, {
+    stiffness: 55,
+    damping: 18,
+    mass: 0.9,
+  })
+  const text = useTransform(
+    spring,
+    (latest) => `${formatNumber(Math.round(latest))}${suffix}`,
+  )
 
-  const testimonialCards = db.testimonials
-    .filter((item) => item.active !== false)
-    .map((item) => ({
-      name: `${item.name}${item.city ? `, ${item.city}` : ''}`,
-      text: item.text,
-      rating: Number(item.rating) || 5,
-      product: '',
-    }))
+  useEffect(() => {
+    if (!start) return
+    if (reduceMotion) spring.jump(value)
+    else motionValue.set(value)
+  }, [motionValue, reduceMotion, spring, start, value])
 
-  const testimonials = [...testimonialCards, ...reviewCards]
-  const faqs = db.faqs
-    .filter((faq) => faq.active !== false)
-    .slice()
-    .sort((first, second) => Number(first.order) - Number(second.order))
+  return (
+    <motion.b aria-label={`${formatNumber(value)}${suffix}`}>
+      {text}
+    </motion.b>
+  )
+}
+
+export default function TrustSections({ products = [] }) {
+  const statsRef = useRef(null)
+  const statsInView = useInView(statsRef, { once: true, amount: 0.35 })
+  const reduceMotion = useReducedMotion()
 
   const stats = [
-    [`${formatNumber(settings.statCustomers || 0)}+`, 'Happy customers'],
-    [`${formatNumber(settings.statOrders || 0)}+`, 'Orders delivered'],
-    [formatNumber(productCount), 'Products in store'],
-    [formatNumber(brandCount), 'Trusted brands'],
+    STATS[0],
+    STATS[1],
+    { value: products.length, suffix: '', label: 'Products in store' },
+    STATS[2],
   ]
 
   return (
     <>
-      <section className="bt-stats" aria-label="Store statistics">
-        {stats.map(([value, label]) => (
-          <div className="bt-stat" key={label}>
-            <b>{value}</b>
-            <span>{label}</span>
-          </div>
+      <section
+        ref={statsRef}
+        className="bt-stats"
+        aria-label="Store statistics"
+      >
+        {stats.map((stat, index) => (
+          <motion.div
+            className="bt-stat"
+            key={stat.label}
+            initial={reduceMotion ? false : { opacity: 0, y: 24, scale: 0.97 }}
+            animate={
+              statsInView || reduceMotion
+                ? { opacity: 1, y: 0, scale: 1 }
+                : undefined
+            }
+            transition={{
+              duration: 0.55,
+              delay: reduceMotion ? 0 : index * 0.08,
+              ease: [0.22, 1, 0.36, 1],
+            }}
+          >
+            <CountUp
+              value={stat.value}
+              suffix={stat.suffix}
+              start={statsInView}
+            />
+            <span>{stat.label}</span>
+          </motion.div>
         ))}
       </section>
 
@@ -91,74 +118,6 @@ export default function TrustSections({ db, settings, productCount, brandCount }
             </div>
           ))}
         </div>
-      </section>
-
-      {testimonials.length ? (
-        <section>
-          <div className="bt-section-heading">
-            <h2 className="bt-section-title">What customers say</h2>
-          </div>
-          <div className="bt-testimonial-strip bt-scrollbar-none">
-            {testimonials.map((testimonial, index) => (
-              <div className="bt-testimonial" key={`${testimonial.name}-${index}`}>
-                <RatingStars rating={testimonial.rating} size={15} />
-                <p>{testimonial.text}</p>
-                <b>{testimonial.name}</b>
-                {testimonial.product ? <small>{testimonial.product}</small> : null}
-              </div>
-            ))}
-          </div>
-        </section>
-      ) : null}
-
-      {faqs.length ? (
-        <section>
-          <div className="bt-section-heading">
-            <h2 className="bt-section-title">Frequently asked questions</h2>
-          </div>
-          <div className="bt-faq">
-            {faqs.map((faq) => (
-              <details key={faq.id}>
-                <summary>{faq.q}</summary>
-                <p>{faq.a}</p>
-              </details>
-            ))}
-            <p className="bt-faq-links">
-              <Link to="/support/return-policy">Return policy</Link>
-              <span>·</span>
-              <Link to="/support/warranty-policy">Warranty policy</Link>
-            </p>
-          </div>
-        </section>
-      ) : null}
-
-      <section className="bt-promo-grid" aria-label="Featured promotions">
-        <div className="bt-promo-card">
-          <h3>Gaming Week</h3>
-          <p>Up to ৳12,000 off graphics cards and monitors.</p>
-          <Link className="bt-button" to={categoryPath('Gaming')}>
-            Shop gaming
-          </Link>
-        </div>
-        <div className="bt-promo-card">
-          <h3>Office Laptop Deals</h3>
-          <p>Warranty-backed laptops for work and study.</p>
-          <Link className="bt-button" to={categoryPath('Laptop')}>
-            Shop laptops
-          </Link>
-        </div>
-      </section>
-
-      <section className="bt-perks" aria-label="Shopping benefits">
-        {PERKS.map(([icon, title, description]) => (
-          <div className="bt-perk" key={title}>
-            <Icon name={icon} size={27} />
-            <div>
-              <b>{title}</b>
-              <span>{description}</span>
-            </div>
-          </div>
-        ))}
       </section>
     </>
   )

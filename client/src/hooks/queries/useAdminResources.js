@@ -3,9 +3,6 @@ import {
   deleteAdminProduct,
   getAdminOrder,
   getAdminOrders,
-  getAdminProductsReport,
-  getAdminSalesReport,
-  getAdminSummary,
   listAdminProducts,
   listAdminUsers,
   updateAdminOrderStatus,
@@ -13,15 +10,6 @@ import {
   updateAdminProductStatus,
 } from '../../lib/services/adminService'
 import { queryKeys } from '../../lib/query/queryKeys'
-
-export function useAdminSummary(enabled = true) {
-  return useQuery({
-    queryKey: queryKeys.admin.summary,
-    queryFn: getAdminSummary,
-    enabled,
-    retry: false,
-  })
-}
 
 export function useAdminProducts(enabled = true) {
   return useQuery({
@@ -59,33 +47,14 @@ export function useAdminUsers(params = {}, enabled = true) {
   })
 }
 
-export function useAdminReports(params = {}, enabled = true) {
-  return {
-    sales: useQuery({
-      queryKey: queryKeys.admin.report('sales', params),
-      queryFn: () => getAdminSalesReport(params),
-      enabled,
-      retry: false,
-    }),
-    products: useQuery({
-      queryKey: queryKeys.admin.report('products', params),
-      queryFn: () => getAdminProductsReport(params),
-      enabled,
-      retry: false,
-    }),
-  }
-}
-
 export function useAdminMutations() {
   const queryClient = useQueryClient()
   const refresh = () => {
-    queryClient.invalidateQueries({ queryKey: queryKeys.admin.summary })
     queryClient.invalidateQueries({ queryKey: queryKeys.admin.products })
     queryClient.invalidateQueries({ queryKey: queryKeys.admin.orders })
     queryClient.invalidateQueries({ queryKey: queryKeys.admin.usersRoot })
     queryClient.invalidateQueries({ queryKey: queryKeys.products.all })
     queryClient.invalidateQueries({ queryKey: queryKeys.catalog.snapshot })
-    queryClient.invalidateQueries({ queryKey: queryKeys.cms.home })
   }
   return {
     updateOrderStatus: useMutation({ mutationFn: updateAdminOrderStatus, onSuccess: refresh }),
@@ -94,3 +63,4 @@ export function useAdminMutations() {
     deleteProduct: useMutation({ mutationFn: deleteAdminProduct, onSuccess: refresh }),
   }
 }
+

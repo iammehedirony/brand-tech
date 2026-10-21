@@ -184,24 +184,3 @@ export async function removeWishlist(userId, productId) {
   return listWishlist(userId)
 }
 
-export async function listCompare(userId) {
-  return listCollection('compareItem', userId)
-}
-
-export async function addCompare(userId, productId) {
-  await getActiveProduct(productId)
-  const count = await prisma.compareItem.count({ where: { userId } })
-  const exists = await prisma.compareItem.findUnique({ where: { userId_productId: { userId, productId } } })
-  if (!exists && count >= 4) throw new AppError('You can compare up to 4 products.', 409)
-  await prisma.compareItem.upsert({
-    where: { userId_productId: { userId, productId } },
-    create: { userId, productId },
-    update: {},
-  })
-  return listCompare(userId)
-}
-
-export async function removeCompare(userId, productId) {
-  await prisma.compareItem.deleteMany({ where: { userId, productId } })
-  return listCompare(userId)
-}

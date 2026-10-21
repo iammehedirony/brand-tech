@@ -5,7 +5,6 @@ import {
   getOrder,
   listOrders,
   previewCheckout,
-  validateCoupon,
 } from '../../lib/services/orderService'
 import { queryKeys } from '../../lib/query/queryKeys'
 
@@ -32,7 +31,6 @@ export function useCheckoutMutations() {
 
   return {
     previewMutation: useMutation({ mutationFn: previewCheckout }),
-    couponMutation: useMutation({ mutationFn: validateCoupon }),
     orderMutation: useMutation({
       mutationFn: createOrder,
       onSuccess: refreshOrders,
@@ -46,3 +44,4 @@ export function useCheckoutMutations() {
     }),
   }
 }
+

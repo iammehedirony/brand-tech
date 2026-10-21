@@ -1,5 +1,12 @@
 import { z } from 'zod'
 
+const optionalText = (max) => z.string().trim().max(max).nullable().optional()
+
+const formBoolean = z.preprocess(
+  (value) => (typeof value === 'string' ? value === 'true' : value),
+  z.boolean(),
+)
+
 const productPart = z.enum([
   'CPU',
   'COOLER',
@@ -10,16 +17,12 @@ const productPart = z.enum([
   'PSU',
   'CASE',
   'MONITOR',
+  'KEYBOARD',
+  'MOUSE',
+  'HEADSET',
   'PERIPHERAL',
   'OTHER',
 ])
-
-const optionalText = (max) => z.string().trim().max(max).nullable().optional()
-
-const formBoolean = z.preprocess(
-  (value) => (typeof value === 'string' ? value === 'true' : value),
-  z.boolean(),
-)
 
 const formJson = (schema) =>
   z.preprocess((value) => {
@@ -49,21 +52,28 @@ const productImageSchema = z.object({
   sortOrder: z.coerce.number().int().nonnegative().default(0),
 })
 
+const specificationItemSchema = z.object({
+  label: z.string().trim().min(1).max(120),
+  value: z.string().trim().min(1).max(500),
+})
+
+const specificationGroupSchema = z.object({
+  group: z.string().trim().min(1).max(120),
+  items: z.array(specificationItemSchema).max(100),
+})
+
 const productFields = {
   name: z.string().trim().min(2).max(255),
   slug: z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
   code: z.string().trim().min(2).max(100),
   description: optionalText(10000),
   features: optionalText(10000),
+  specifications: formJson(z.array(specificationGroupSchema).max(30)).optional(),
   price: z.coerce.number().nonnegative(),
   compareAtPrice: optionalNumber,
   stock: z.coerce.number().int().nonnegative(),
   active: formBoolean,
   part: productPart,
-  specifications: z.union([
-    z.string().trim().max(10000),
-    z.record(z.string(), z.unknown()),
-  ]).nullable().optional(),
   warranty: optionalText(255),
   categoryId: optionalRelationId,
   brandId: optionalRelationId,
@@ -132,7 +142,10 @@ export const brandCreateSchema = z.object(taxonomyFields).extend({
   active: taxonomyFields.active.default(true),
 })
 
-export const brandUpdateSchema = z.object(taxonomyFields).partial().refine(
+export const brandUpdateSchema = z.object({
+  ...taxonomyFields,
+  removeImage: formBoolean.optional(),
+}).partial().refine(
   (value) => Object.keys(value).length > 0,
   'At least one field is required.',
 )

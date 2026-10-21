@@ -29,7 +29,6 @@ async function hydrateCommerce(queryClient) {
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: queryKeys.commerce.cart }),
     queryClient.invalidateQueries({ queryKey: queryKeys.commerce.wishlist }),
-    queryClient.invalidateQueries({ queryKey: queryKeys.commerce.compare }),
   ])
 }
 
@@ -40,7 +39,6 @@ export function clearSession(queryClient) {
   queryClient.removeQueries({ queryKey: ['user'] })
   queryClient.removeQueries({ queryKey: ['commerce'] })
   queryClient.removeQueries({ queryKey: ['orders'] })
-  queryClient.removeQueries({ queryKey: ['builder', 'builds'] })
 }
 
 export function useAuthMutations() {
@@ -83,3 +81,4 @@ export function useAuthMutations() {
 }
 
 export default useAuthMutations
+

@@ -21,7 +21,6 @@ export const updateStatus = catchAsync(async (request, response) => {
       status: request.body.status,
       history: { create: { status: request.body.status, note: request.body.note || 'Status updated by admin.' } },
     },
-    include: { history: { orderBy: { createdAt: 'asc' } } },
   })
   return sendSuccess(response, { order: updated })
 })

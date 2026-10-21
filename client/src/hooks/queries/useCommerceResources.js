@@ -1,15 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   addCartItem,
-  addCompare,
   addWishlist,
   clearCart,
   fetchCart,
-  fetchCompare,
   fetchWishlist,
   mergeGuestCart,
   removeCartItem,
-  removeCompare,
   removeWishlist,
   updateCartItem,
 } from '../../lib/services/commerceService'
@@ -25,11 +22,6 @@ export function useCommerceQueries(enabled) {
     wishlistQuery: useQuery({
       queryKey: queryKeys.commerce.wishlist,
       queryFn: fetchWishlist,
-      enabled,
-    }),
-    compareQuery: useQuery({
-      queryKey: queryKeys.commerce.compare,
-      queryFn: fetchCompare,
       enabled,
     }),
   }
@@ -68,14 +60,7 @@ export function useCommerceMutations() {
       mutationFn: removeWishlist,
       onSuccess: (products) => queryClient.setQueryData(queryKeys.commerce.wishlist, products),
     }),
-    addCompareMutation: useMutation({
-      mutationFn: addCompare,
-      onSuccess: (products) => queryClient.setQueryData(queryKeys.commerce.compare, products),
-    }),
-    removeCompareMutation: useMutation({
-      mutationFn: removeCompare,
-      onSuccess: (products) => queryClient.setQueryData(queryKeys.commerce.compare, products),
-    }),
     invalidate,
   }
 }
+

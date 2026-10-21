@@ -1,27 +1,8 @@
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../hooks/queries/useAuth'
 import { useCatalogQuery } from '../../hooks/queries/useCatalogQuery'
-import { useAdminSummary } from '../../hooks/queries/useAdminResources'
 import { canAccess, money } from '../../lib/admin'
 import Icon from '../ui/Icon'
-
-function buildDays(orders) {
-  return Array.from({ length: 14 }, (_, index) => {
-    const date = new Date()
-    date.setHours(0, 0, 0, 0)
-    date.setDate(date.getDate() - (13 - index))
-    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-    const total = orders
-      .filter((order) => order.date === key)
-      .reduce((sum, order) => sum + Number(order.total || 0), 0)
-    return {
-      key,
-      label: String(date.getDate()),
-      title: date.toLocaleDateString('en-BD', { day: 'numeric', month: 'short' }),
-      total,
-    }
-  })
-}
 
 function badge(status) {
   const tone =
@@ -38,7 +19,6 @@ function badge(status) {
 export default function AdminDashboard() {
   const { db } = useCatalogQuery()
   const { currentUser } = useAuth()
-  const summaryQuery = useAdminSummary(Boolean(currentUser))
   const settings = db.settings || {}
   const orders = db.orders || []
   const products = db.products || []
@@ -51,18 +31,13 @@ export default function AdminDashboard() {
   )
   const outOfStock = products.filter((product) => Number(product.stock) <= 0)
   const average = activeOrders.length ? Math.round(revenue / activeOrders.length) : 0
-  const summary = summaryQuery.data
-
-  const days = buildDays(activeOrders)
-  const maxDay = Math.max(1, ...days.map((day) => day.total))
 
   const recent = orders.slice().sort((first, second) => Number(second.id) - Number(first.id)).slice(0, 6)
 
   const quick = [
     ['products', 'Add a product', 'box'],
     ['orders', 'Review orders', 'cart'],
-    ['offers', 'Manage offers', 'sparkles'],
-    ['settings', 'Store settings', 'settings'],
+    ['banners', 'Manage banners', 'image'],
   ].filter(([key]) => canAccess(currentUser, key))
 
   return (
@@ -87,24 +62,19 @@ export default function AdminDashboard() {
       <div className="bt-adm-stats">
         <div className="bt-adm-stat">
           <span><Icon name="chart" size={11} /> Total revenue</span>
-          <b>{money(summary?.sales?.revenue ?? revenue, settings)}</b>
+          <b>{money(revenue, settings)}</b>
           <small>Excluding cancelled orders</small>
         </div>
         <div className="bt-adm-stat">
           <span><Icon name="cart" size={11} /> Orders</span>
-          <b>{summary?.orders?.total ?? orders.length}</b>
-          <small>{summary?.orders?.statusBreakdown?.PENDING ?? pending} pending · {activeOrders.length} active</small>
+          <b>{orders.length}</b>
+          <small>{pending} pending � {activeOrders.length} active</small>
         </div>
         <div className="bt-adm-stat">
           <span><Icon name="user" size={11} /> Customers</span>
-          <b>{summary?.customers?.total ?? customers.length}</b>
+          <b>{customers.length}</b>
           <small>{average ? `${money(average, settings)} average order` : 'No sales yet'}</small>
         </div>
-        {summaryQuery.error ? (
-          <div className="bt-adm-login-note" role="alert">
-            Live dashboard metrics are unavailable. Showing cached catalog data.
-          </div>
-        ) : null}
         <div className="bt-adm-stat">
           <span><Icon name="alert" size={11} /> Stock attention</span>
           <b>{lowStock.length}</b>
@@ -113,25 +83,6 @@ export default function AdminDashboard() {
       </div>
 
       <div className="bt-adm-grid-2">
-        <section className="bt-adm-panel">
-          <div className="bt-adm-panel-head">
-            <h3>Sales · last 14 days</h3>
-            <span className="bt-adm-badge g">{money(revenue, settings)} total</span>
-          </div>
-          <div className="bt-adm-chart">
-            {days.map((day) => (
-              <div
-                className="bt-adm-chart-bar"
-                key={day.key}
-                title={`${day.title}: ${money(day.total, settings)}`}
-              >
-                <i style={{ height: `${Math.max(day.total ? 8 : 2, (day.total / maxDay) * 100)}%` }} />
-                <small>{day.label}</small>
-              </div>
-            ))}
-          </div>
-        </section>
-
         <section className="bt-adm-panel">
           <div className="bt-adm-panel-head">
             <h3>Quick actions</h3>
@@ -216,3 +167,4 @@ export default function AdminDashboard() {
     </>
   )
 }
+

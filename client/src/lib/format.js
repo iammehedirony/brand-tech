@@ -8,8 +8,3 @@ export function formatNumber(value) {
 export function formatPrice(value, currency = '৳') {
   return `${currency || '৳'} ${formatNumber(value)}`
 }
-
-export function formatRating(value) {
-  const number = Number(value)
-  return Number.isFinite(number) ? number.toFixed(1) : '0.0'
-}

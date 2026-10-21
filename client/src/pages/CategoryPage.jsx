@@ -2,6 +2,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import PagePlaceholder from '../components/ui/PagePlaceholder'
 import ProductExplorer from '../components/catalog/ProductExplorer'
 import { useCategoryQuery } from '../hooks/queries/useCatalogResources'
+import { subcategoriesForCategory } from '../data/productTaxonomy'
 
 export default function CategoryPage() {
   const { categorySlug } = useParams()
@@ -52,6 +53,7 @@ export default function CategoryPage() {
         initialCategory="All"
         initialPart={initialPart}
         initialBrand={initialBrand}
+        partOptions={subcategoriesForCategory(category)}
         emptyMessage={`No ${category.name.toLowerCase()} products match the selected filters.`}
       />
     </div>
