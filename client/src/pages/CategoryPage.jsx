@@ -2,13 +2,13 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import PagePlaceholder from '../components/ui/PagePlaceholder'
 import ProductExplorer from '../components/catalog/ProductExplorer'
 import { findCategory } from '../data/navigation'
-import { useDb } from '../hooks/useDb'
+import { useCatalogQuery } from '../hooks/queries/useCatalogQuery'
 import { getStoreProducts } from '../lib/catalog'
 
 export default function CategoryPage() {
   const { categorySlug } = useParams()
   const [searchParams] = useSearchParams()
-  const { db } = useDb()
+  const { db } = useCatalogQuery()
   const category = findCategory(db, categorySlug)
   const products = getStoreProducts(db)
   const initialPart = searchParams.get('part') || ''

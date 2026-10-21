@@ -1,12 +1,12 @@
 import { Link } from 'react-router-dom'
 import ProductCard from '../components/catalog/ProductCard'
 import Icon from '../components/ui/Icon'
-import { useCommerce } from '../hooks/useCommerce'
-import { useDb } from '../hooks/useDb'
+import { useCart } from '../hooks/useCart'
+import { useCatalogQuery } from '../hooks/queries/useCatalogQuery'
 
 export default function WishlistPage() {
-  const { db } = useDb()
-  const { wishlistProducts } = useCommerce()
+  const { db } = useCatalogQuery()
+  const { wishlistProducts } = useCart()
   const settings = db.settings || {}
 
   if (!wishlistProducts.length) {

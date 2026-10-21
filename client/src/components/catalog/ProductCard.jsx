@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import Icon from '../ui/Icon'
 import ProductVisual from './ProductVisual'
 import RatingStars from './RatingStars'
-import { useCommerce } from '../../hooks/useCommerce'
+import { useCart } from '../../hooks/useCart'
 import {
   getComparingPrice,
   getDiscountPercent,
@@ -16,7 +16,7 @@ import {
 import { formatPrice } from '../../lib/format'
 
 export default function ProductCard({ product, db, settings }) {
-  const { addToCart, toggleWishlist, wishlist } = useCommerce()
+  const { addToCart, toggleWishlist, wishlist } = useCart()
   const [added, setAdded] = useState(false)
   const price = getSellingPrice(product, settings)
   const compareAt = getComparingPrice(product, settings)

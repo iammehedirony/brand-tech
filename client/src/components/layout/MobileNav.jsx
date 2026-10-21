@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom'
-import { useCommerce } from '../../hooks/useCommerce'
+import { useCart } from '../../hooks/useCart'
 import Icon from '../ui/Icon'
 
 const items = [
@@ -21,7 +21,7 @@ function isItemActive(key, pathname) {
 
 export default function MobileNav() {
   const { pathname } = useLocation()
-  const { cartCount } = useCommerce()
+  const { cartCount } = useCart()
 
   return (
     <nav

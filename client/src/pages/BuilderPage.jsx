@@ -6,8 +6,8 @@ import BuilderPrintPreview from '../components/builder/BuilderPrintPreview'
 import BuilderSummary from '../components/builder/BuilderSummary'
 import PartPicker from '../components/builder/PartPicker'
 import ReadyBuilds from '../components/builder/ReadyBuilds'
-import { useCommerce } from '../hooks/useCommerce'
-import { useDb } from '../hooks/useDb'
+import { useCart } from '../hooks/useCart'
+import { useCatalogQuery } from '../hooks/queries/useCatalogQuery'
 import { getSellingPrice, getStoreProducts } from '../lib/catalog'
 import {
   buildItems,
@@ -28,8 +28,8 @@ import {
 } from '../lib/builderQuote'
 
 export default function BuilderPage() {
-  const { db, updateDb } = useDb()
-  const { addManyToCart, currentUser } = useCommerce()
+  const { db, updateDb } = useCatalogQuery()
+  const { addManyToCart, currentUser } = useCart()
   const { payload } = useParams()
   const navigate = useNavigate()
 

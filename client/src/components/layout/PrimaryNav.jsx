@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { categoryPath, getStoreCategories } from '../../data/navigation'
-import { useDb } from '../../hooks/useDb'
+import { useCatalogQuery } from '../../hooks/queries/useCatalogQuery'
 import { getStoreProducts } from '../../lib/catalog'
 import MegaMenu from './MegaMenu'
 
@@ -9,7 +9,7 @@ const linkBase =
   'shrink-0 whitespace-nowrap border-b-[3px] border-transparent px-3.5 py-3 text-[13px] font-medium text-[#ddd] transition-colors hover:border-primary hover:text-primary max-sm:px-2.5 max-sm:py-[9px] max-sm:text-xs'
 
 export default function PrimaryNav() {
-  const { db } = useDb()
+  const { db } = useCatalogQuery()
   const navRef = useRef(null)
   const closeTimer = useRef(null)
   const [megaCategory, setMegaCategory] = useState(null)

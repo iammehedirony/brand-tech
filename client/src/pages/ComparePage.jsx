@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom'
 import ProductVisual from '../components/catalog/ProductVisual'
 import Icon from '../components/ui/Icon'
-import { useCommerce } from '../hooks/useCommerce'
-import { useDb } from '../hooks/useDb'
+import { useCart } from '../hooks/useCart'
+import { useCatalogQuery } from '../hooks/queries/useCatalogQuery'
 import {
   getComparingPrice,
   getSellingPrice,
@@ -31,8 +31,8 @@ function buildSpecRows(products) {
 }
 
 export default function ComparePage() {
-  const { db } = useDb()
-  const { compareProducts, toggleCompare, addToCart } = useCommerce()
+  const { db } = useCatalogQuery()
+  const { compareProducts, toggleCompare, addToCart } = useCart()
   const settings = db.settings || {}
   const currency = settings.currency
   const specRows = buildSpecRows(compareProducts)

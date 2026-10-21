@@ -1,4 +1,4 @@
-import { useDb } from '../hooks/useDb'
+import { useCatalogQuery } from '../hooks/queries/useCatalogQuery'
 import { getStoreCategories } from '../data/navigation'
 import {
   getFlashProducts,
@@ -15,7 +15,7 @@ import TrustSections from '../components/home/TrustSections'
 import SectionHeading from '../components/ui/SectionHeading'
 
 export default function HomePage() {
-  const { db } = useDb()
+  const { db } = useCatalogQuery()
   const settings = db.settings
   const products = getStoreProducts(db)
   const categories = getStoreCategories(db)

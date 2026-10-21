@@ -1,11 +1,11 @@
 import { Link } from 'react-router-dom'
 import Icon from '../components/ui/Icon'
 import { categoryPath, getStoreCategories } from '../data/navigation'
-import { useDb } from '../hooks/useDb'
+import { useCatalogQuery } from '../hooks/queries/useCatalogQuery'
 import { getProductCounts } from '../lib/catalog'
 
 export default function CategoriesPage() {
-  const { db } = useDb()
+  const { db } = useCatalogQuery()
   const categories = getStoreCategories(db)
   const counts = getProductCounts(db)
 

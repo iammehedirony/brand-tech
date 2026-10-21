@@ -1,25 +1,3 @@
-export const FALLBACK_CATEGORIES = [
-  { id: 1, name: 'Desktop PC', icon: 'desktop' },
-  { id: 2, name: 'Laptop', icon: 'laptop' },
-  { id: 3, name: 'Components', icon: 'cpu' },
-  { id: 4, name: 'Monitor', icon: 'monitor' },
-  { id: 5, name: 'Peripheral', icon: 'keyboard' },
-  { id: 6, name: 'Gaming', icon: 'gpu' },
-  { id: 7, name: 'Networking', icon: 'network' },
-  { id: 8, name: 'Accessories', icon: 'headphones' },
-]
-
-const FALLBACK_ICONS = {
-  'Desktop PC': 'desktop',
-  Laptop: 'laptop',
-  Components: 'cpu',
-  Monitor: 'monitor',
-  Peripheral: 'keyboard',
-  Gaming: 'gpu',
-  Networking: 'network',
-  Accessories: 'headphones',
-}
-
 export function slugify(value) {
   return String(value || '')
     .trim()
@@ -41,7 +19,7 @@ export function getStoreCategories(db) {
             return {
               id: index + 1,
               name: category,
-              icon: FALLBACK_ICONS[category] || 'grid',
+              icon: 'grid',
             }
           }
 
@@ -52,13 +30,13 @@ export function getStoreCategories(db) {
           return {
             ...category,
             name: category.name.trim(),
-            icon: category.icon || FALLBACK_ICONS[category.name] || 'grid',
+            icon: category.icon || 'grid',
           }
         })
         .filter(Boolean)
     : []
 
-  return categories.length ? categories : FALLBACK_CATEGORIES
+  return categories
 }
 
 export function findCategory(db, slug) {

@@ -3,9 +3,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import StatusPill from '../components/commerce/StatusPill'
 import Icon from '../components/ui/Icon'
 import { BD_LOCATIONS } from '../data/bdLocations'
-import { DEMO_ACCOUNT } from '../data/commerceSeed'
-import { useCommerce } from '../hooks/useCommerce'
-import { useDb } from '../hooks/useDb'
+import { useCart } from '../hooks/useCart'
+import { useCatalogQuery } from '../hooks/queries/useCatalogQuery'
 import { getUserOrders } from '../lib/commerce'
 import { formatPrice } from '../lib/format'
 
@@ -24,7 +23,7 @@ function tierFor(spent) {
 }
 
 function AccountAuth({ redirect }) {
-  const { signIn, signUp } = useCommerce()
+  const { signIn, signUp } = useCart()
   const navigate = useNavigate()
   const [mode, setMode] = useState('signin')
   const [name, setName] = useState('')
@@ -146,12 +145,6 @@ function AccountAuth({ redirect }) {
             </button>
           </form>
 
-          <div className="bt-demo-account">
-            <b>Demo customer</b>
-            <span>
-              {DEMO_ACCOUNT.email} / {DEMO_ACCOUNT.password}
-            </span>
-          </div>
         </section>
 
         <aside className="bt-panel bt-auth-benefits">
@@ -175,7 +168,7 @@ function AccountAuth({ redirect }) {
 }
 
 function OrderList({ orders, onReorder }) {
-  const { db } = useDb()
+  const { db } = useCatalogQuery()
 
   if (!orders.length) {
     return (
@@ -244,7 +237,7 @@ function OrderList({ orders, onReorder }) {
 }
 
 function AccountDashboard({ user }) {
-  const { db } = useDb()
+  const { db } = useCatalogQuery()
   const {
     signOut,
     wishlistCount,
@@ -253,7 +246,7 @@ function AccountDashboard({ user }) {
     addAddress,
     removeAddress,
     addManyToCart,
-  } = useCommerce()
+  } = useCart()
   const navigate = useNavigate()
   const [tab, setTab] = useState('overview')
   const [profile, setProfile] = useState({
@@ -791,7 +784,7 @@ function AccountDashboard({ user }) {
 }
 
 export default function AccountPage() {
-  const { currentUser } = useCommerce()
+  const { currentUser } = useCart()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const redirect = safeRedirect(searchParams.get('redirect'))

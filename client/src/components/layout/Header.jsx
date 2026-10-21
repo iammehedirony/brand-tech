@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
-import { useCommerce } from '../../hooks/useCommerce'
-import { useDb } from '../../hooks/useDb'
+import { useCart } from '../../hooks/useCart'
+import { useCatalogQuery } from '../../hooks/queries/useCatalogQuery'
 import BrandLockup from './BrandLockup'
 import SearchBar from './SearchBar'
 import Icon from '../ui/Icon'
@@ -24,8 +24,8 @@ function ActionLink({ to, icon, label, count }) {
 }
 
 export default function Header() {
-  const { db, theme, toggleTheme } = useDb()
-  const { cartCount, wishlistCount } = useCommerce()
+  const { db, theme, toggleTheme } = useCatalogQuery()
+  const { cartCount, wishlistCount } = useCart()
   const phone = db.settings?.phone || '+880 1700-000000'
   const phoneHref = `tel:${phone.replace(/[^\d+]/g, '')}`
 

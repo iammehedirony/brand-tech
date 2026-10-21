@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
-import { useCommerce } from '../../hooks/useCommerce'
-import { useDb } from '../../hooks/useDb'
+import { useCart } from '../../hooks/useCart'
+import { useCatalogQuery } from '../../hooks/queries/useCatalogQuery'
 import {
   appendLog,
   dateTimeLabel,
@@ -43,8 +43,8 @@ function productName(db, id) {
 }
 
 export function AdminInventory() {
-  const { db, updateDb } = useDb()
-  const { currentUser } = useCommerce()
+  const { db, updateDb } = useCatalogQuery()
+  const { currentUser } = useCart()
   const { notify } = useOutletContext()
   const [edits, setEdits] = useState({})
   const [query, setQuery] = useState('')
@@ -176,8 +176,8 @@ export function AdminInventory() {
 }
 
 export function AdminPayments() {
-  const { db, updateDb } = useDb()
-  const { currentUser } = useCommerce()
+  const { db, updateDb } = useCatalogQuery()
+  const { currentUser } = useCart()
   const { notify } = useOutletContext()
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('all')
@@ -272,7 +272,7 @@ export function AdminPayments() {
 }
 
 export function AdminReports() {
-  const { db } = useDb()
+  const { db } = useCatalogQuery()
   const { notify } = useOutletContext()
   const settings = db.settings || {}
   const active = (db.orders || []).filter((order) => order.status !== 'Cancelled')
@@ -474,8 +474,8 @@ function SettingField({ field, value, onChange }) {
 }
 
 export function AdminSettings() {
-  const { db, updateDb } = useDb()
-  const { currentUser } = useCommerce()
+  const { db, updateDb } = useCatalogQuery()
+  const { currentUser } = useCart()
   const { notify } = useOutletContext()
   const [form, setForm] = useState({ ...db.settings })
   const [error, setError] = useState('')
@@ -597,8 +597,8 @@ const HOME_LAYOUT_OPTIONS = {
 }
 
 export function AdminHomepage() {
-  const { db, updateDb } = useDb()
-  const { currentUser } = useCommerce()
+  const { db, updateDb } = useCatalogQuery()
+  const { currentUser } = useCart()
   const { notify } = useOutletContext()
   const [form, setForm] = useState({
     heroLayout: db.settings?.heroLayout || 'classic',
@@ -770,8 +770,8 @@ export function AdminHomepage() {
 }
 
 export function AdminMedia() {
-  const { db, updateDb } = useDb()
-  const { currentUser } = useCommerce()
+  const { db, updateDb } = useCatalogQuery()
+  const { currentUser } = useCart()
   const { notify } = useOutletContext()
   const [busy, setBusy] = useState(false)
   const [query, setQuery] = useState('')
@@ -859,8 +859,8 @@ export function AdminMedia() {
 }
 
 export function AdminBackup() {
-  const { db, replaceDb } = useDb()
-  const { currentUser } = useCommerce()
+  const { db, replaceDb } = useCatalogQuery()
+  const { currentUser } = useCart()
   const { notify } = useOutletContext()
   const inputRef = useRef(null)
   const [preview, setPreview] = useState(null)
@@ -963,7 +963,7 @@ export function AdminBackup() {
 }
 
 export function AdminLog() {
-  const { db, updateDb } = useDb()
+  const { db, updateDb } = useCatalogQuery()
   const { notify } = useOutletContext()
   const [query, setQuery] = useState('')
   const rows = (db.log || [])
@@ -1024,7 +1024,7 @@ export function AdminLog() {
 }
 
 export function AdminAlerts() {
-  const { db, updateDb } = useDb()
+  const { db, updateDb } = useCatalogQuery()
   const { notify } = useOutletContext()
   const [filter, setFilter] = useState('all')
   const alerts = (db.alerts || [])

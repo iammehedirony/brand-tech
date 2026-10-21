@@ -1,7 +1,7 @@
-import { useDb } from '../../hooks/useDb'
+import { useCatalogQuery } from '../../hooks/queries/useCatalogQuery'
 
 export default function TopBar() {
-  const { db } = useDb()
+  const { db } = useCatalogQuery()
   const settings = db.settings || {}
 
   return (

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { categoryPath } from '../../data/navigation'
-import { useDb } from '../../hooks/useDb'
+import { useCatalogQuery } from '../../hooks/queries/useCatalogQuery'
 import BrandLockup from './BrandLockup'
 
 const supportLinks = [
@@ -13,7 +13,7 @@ const supportLinks = [
 ]
 
 export default function Footer() {
-  const { db } = useDb()
+  const { db } = useCatalogQuery()
   const settings = db.settings || {}
   const phone = settings.phone || '+880 1700-000000'
   const phoneHref = `tel:${phone.replace(/[^\d+]/g, '')}`

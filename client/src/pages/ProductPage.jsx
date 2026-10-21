@@ -18,8 +18,8 @@ import {
   parseSpecs,
 } from '../lib/catalog'
 import { formatPrice, formatRating } from '../lib/format'
-import { useCommerce } from '../hooks/useCommerce'
-import { useDb } from '../hooks/useDb'
+import { useCart } from '../hooks/useCart'
+import { useCatalogQuery } from '../hooks/queries/useCatalogQuery'
 import { categoryPath } from '../data/navigation'
 
 const TABS = [
@@ -43,7 +43,7 @@ function ProductDetail({ product, db }) {
     wishlist,
     compare,
     cartLines,
-  } = useCommerce()
+  } = useCart()
   const settings = db.settings
   const price = getSellingPrice(product, settings)
   const compareAt = getComparingPrice(product, settings)
@@ -476,7 +476,7 @@ function ProductDetail({ product, db }) {
 
 export default function ProductPage() {
   const { productId } = useParams()
-  const { db } = useDb()
+  const { db } = useCatalogQuery()
   const product = getStoreProduct(db, productId)
 
   if (!product) {

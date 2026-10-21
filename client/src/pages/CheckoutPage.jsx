@@ -3,12 +3,12 @@ import { Link, useNavigate } from 'react-router-dom'
 import ProductVisual from '../components/catalog/ProductVisual'
 import Icon from '../components/ui/Icon'
 import { BD_LOCATIONS } from '../data/bdLocations'
-import { useCommerce } from '../hooks/useCommerce'
-import { useDb } from '../hooks/useDb'
+import { PAYMENT_METHODS } from '../data/commerceConstants'
+import { useCart } from '../hooks/useCart'
+import { useCatalogQuery } from '../hooks/queries/useCatalogQuery'
 import {
   calculateTotals,
   getCouponByCode,
-  PAYMENT_METHODS,
 } from '../lib/commerce'
 import { formatPrice } from '../lib/format'
 
@@ -25,8 +25,8 @@ function addressToForm(address, user) {
 }
 
 export default function CheckoutPage() {
-  const { db } = useDb()
-  const { currentUser, cartLines, subtotal, createOrder } = useCommerce()
+  const { db } = useCatalogQuery()
+  const { currentUser, cartLines, subtotal, createOrder } = useCart()
   const navigate = useNavigate()
   const savedAddress = currentUser?.addrs?.[0] || null
   const [savedId, setSavedId] = useState(

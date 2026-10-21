@@ -1,12 +1,12 @@
 import { Link, useSearchParams } from 'react-router-dom'
 import ProductExplorer from '../components/catalog/ProductExplorer'
 import Icon from '../components/ui/Icon'
-import { useDb } from '../hooks/useDb'
+import { useCatalogQuery } from '../hooks/queries/useCatalogQuery'
 import { getStoreProducts, searchProducts } from '../lib/catalog'
 
 export default function SearchPage() {
   const [searchParams] = useSearchParams()
-  const { db } = useDb()
+  const { db } = useCatalogQuery()
   const query = (searchParams.get('q') || '').trim()
   const products = getStoreProducts(db)
   const results = query ? searchProducts(products, query) : []

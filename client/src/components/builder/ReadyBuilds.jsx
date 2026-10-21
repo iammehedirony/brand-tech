@@ -1,6 +1,6 @@
 import { getSellingPrice } from '../../lib/catalog'
+import { READY_BUILDS } from '../../data/builderConstants'
 import {
-  READY_BUILDS,
   formatTaka,
   readyBuildParts,
 } from '../../lib/builder'

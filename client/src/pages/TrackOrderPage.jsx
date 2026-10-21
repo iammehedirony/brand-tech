@@ -2,10 +2,10 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import StatusPill from '../components/commerce/StatusPill'
 import Icon from '../components/ui/Icon'
-import { useDb } from '../hooks/useDb'
+import { ORDER_STATUS_STEPS } from '../data/commerceConstants'
+import { useCatalogQuery } from '../hooks/queries/useCatalogQuery'
 import {
   findOrder,
-  ORDER_STATUS_STEPS,
 } from '../lib/commerce'
 import { formatPrice } from '../lib/format'
 
@@ -50,7 +50,7 @@ function OrderTimeline({ order }) {
 }
 
 export default function TrackOrderPage() {
-  const { db } = useDb()
+  const { db } = useCatalogQuery()
   const [searchParams] = useSearchParams()
   const initialId = searchParams.get('order') || ''
   const initialContact = searchParams.get('contact') || ''

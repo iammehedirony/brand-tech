@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
-import { useCommerce } from '../../hooks/useCommerce'
-import { useDb } from '../../hooks/useDb'
+import { useCart } from '../../hooks/useCart'
+import { useCatalogQuery } from '../../hooks/queries/useCatalogQuery'
 import { canAccess, money } from '../../lib/admin'
 import Icon from '../ui/Icon'
 
@@ -35,8 +35,8 @@ function badge(status) {
 }
 
 export default function AdminDashboard() {
-  const { db } = useDb()
-  const { currentUser } = useCommerce()
+  const { db } = useCatalogQuery()
+  const { currentUser } = useCart()
   const settings = db.settings || {}
   const orders = db.orders || []
   const products = db.products || []

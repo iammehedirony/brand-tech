@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { useCommerce } from '../../hooks/useCommerce'
-import { useDb } from '../../hooks/useDb'
+import { useCart } from '../../hooks/useCart'
+import { useCatalogQuery } from '../../hooks/queries/useCatalogQuery'
 import {
   ADMIN_NAV,
   canAccess,
@@ -13,7 +13,7 @@ import Icon from '../ui/Icon'
 import '../../styles/admin.css'
 
 function AdminLogin({ customer }) {
-  const { signIn, signOut } = useCommerce()
+  const { signIn, signOut } = useCart()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -152,8 +152,8 @@ function Denied({ user, signOut }) {
 }
 
 export default function AdminShell() {
-  const { currentUser, signOut } = useCommerce()
-  const { db } = useDb()
+  const { currentUser, signOut } = useCart()
+  const { db } = useCatalogQuery()
   const location = useLocation()
   const [navOpen, setNavOpen] = useState(false)
   const [toast, setToast] = useState('')

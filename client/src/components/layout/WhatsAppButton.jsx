@@ -1,8 +1,8 @@
-import { useDb } from '../../hooks/useDb'
+import { useCatalogQuery } from '../../hooks/queries/useCatalogQuery'
 import Icon from '../ui/Icon'
 
 export default function WhatsAppButton() {
-  const { db } = useDb()
+  const { db } = useCatalogQuery()
   const rawNumber = db.settings?.wa || db.settings?.phone || ''
   const number = String(rawNumber).replace(/\D/g, '')
 

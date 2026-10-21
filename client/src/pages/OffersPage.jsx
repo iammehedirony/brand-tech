@@ -1,10 +1,10 @@
 import { Link } from 'react-router-dom'
 import ProductExplorer from '../components/catalog/ProductExplorer'
-import { useDb } from '../hooks/useDb'
+import { useCatalogQuery } from '../hooks/queries/useCatalogQuery'
 import { getOfferProducts } from '../lib/catalog'
 
 export default function OffersPage() {
-  const { db } = useDb()
+  const { db } = useCatalogQuery()
   const products = getOfferProducts(db)
 
   return (

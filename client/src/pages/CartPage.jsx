@@ -1,20 +1,20 @@
 import { Link } from 'react-router-dom'
 import ProductVisual from '../components/catalog/ProductVisual'
 import Icon from '../components/ui/Icon'
-import { useCommerce } from '../hooks/useCommerce'
-import { useDb } from '../hooks/useDb'
+import { useCart } from '../hooks/useCart'
+import { useCatalogQuery } from '../hooks/queries/useCatalogQuery'
 import { productPath } from '../lib/catalog'
 import { formatPrice } from '../lib/format'
 
 export default function CartPage() {
-  const { db } = useDb()
+  const { db } = useCatalogQuery()
   const {
     cartLines,
     cartCount,
     subtotal,
     updateCartQuantity,
     removeFromCart,
-  } = useCommerce()
+  } = useCart()
   const currency = db.settings?.currency
   const unavailable = cartLines.some(
     (line) => line.stock <= 0 || line.requestedQuantity > line.stock,

@@ -1,13 +1,11 @@
-import { CommerceProvider } from '../context/CommerceContext'
-import { DbProvider } from '../context/DbContext'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { queryClient } from '../lib/query/queryClient'
 import AppRouter from './router'
 
 export default function App() {
   return (
-    <DbProvider>
-      <CommerceProvider>
-        <AppRouter />
-      </CommerceProvider>
-    </DbProvider>
+    <QueryClientProvider client={queryClient}>
+      <AppRouter />
+    </QueryClientProvider>
   )
 }
