@@ -19,9 +19,17 @@ function parseSchema(schema, value) {
 export function validateRequest({ body, params, query } = {}) {
   return (request, _response, next) => {
     try {
-      if (body) request.body = parseSchema(body, request.body)
-      if (params) request.params = parseSchema(params, request.params)
-      if (query) request.query = parseSchema(query, request.query)
+      if (body) {
+        request.body = parseSchema(body, request.body)
+        request.validatedBody = request.body
+      }
+      if (params) {
+        request.params = parseSchema(params, request.params)
+        request.validatedParams = request.params
+      }
+      if (query) {
+        request.validatedQuery = parseSchema(query, request.query)
+      }
       next()
     } catch (error) {
       if (error instanceof AppError) return next(error)

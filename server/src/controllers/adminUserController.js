@@ -7,10 +7,12 @@ import { publicUser } from '../utils/serializers.js'
 
 export const listUsers = catchAsync(async (request, response) => {
   const pagination = getPagination(request.query)
-  const [users, total] = await prisma.$transaction([
-    prisma.user.findMany({ skip: pagination.skip, take: pagination.limit, orderBy: { createdAt: 'desc' } }),
-    prisma.user.count(),
-  ])
+  const users = await prisma.user.findMany({
+    skip: pagination.skip,
+    take: pagination.limit,
+    orderBy: { createdAt: 'desc' },
+  })
+  const total = await prisma.user.count()
   return sendSuccess(
     response,
     { users: users.map(publicUser) },

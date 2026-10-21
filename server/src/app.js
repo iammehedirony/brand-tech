@@ -10,6 +10,9 @@ import healthRouter from './routes/healthRoutes.js'
 import authRouter from './routes/authRoutes.js'
 import userRouter from './routes/userRoutes.js'
 import adminUserRouter from './routes/adminUserRoutes.js'
+import catalogRouter from './routes/catalogRoutes.js'
+import adminCatalogRouter from './routes/adminCatalogRoutes.js'
+import mediaRouter from './routes/mediaRoutes.js'
 import { requestLogger } from './utils/logger.js'
 import { sendSuccess } from './utils/response.js'
 
@@ -44,6 +47,9 @@ app.use('/api/health', healthRouter)
 app.use('/api/v1/auth', authRouter)
 app.use('/api/v1/users', userRouter)
 app.use('/api/v1/admin/users', adminUserRouter)
+app.use('/api/v1', catalogRouter)
+app.use('/api/v1/admin', adminCatalogRouter)
+app.use('/api/v1/admin/media', mediaRouter)
 app.use(notFoundHandler)
 app.use(errorHandler)
 

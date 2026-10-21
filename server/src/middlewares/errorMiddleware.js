@@ -12,9 +12,19 @@ export function notFoundHandler(request, response) {
 export function errorHandler(error, _request, response, _next) {
   const statusCode =
     error.statusCode ||
-    (error.type === 'entity.parse.failed' ? 400 : error.code === 'P2002' ? 409 : 500)
+    (error.type === 'entity.parse.failed' ||
+    error.code === 'LIMIT_FILE_SIZE' ||
+    error.name === 'MulterError'
+      ? 400
+      : error.code === 'P2002'
+        ? 409
+        : 500)
   const message =
-    error.code === 'P2002'
+    error.code === 'LIMIT_FILE_SIZE'
+      ? 'Image file size must not exceed 5 MB.'
+      : error.name === 'MulterError'
+        ? error.message
+        : error.code === 'P2002'
       ? 'A record with that unique value already exists.'
       : statusCode >= 500
         ? 'Internal server error.'

@@ -88,6 +88,8 @@ model Category {
   name        String    @unique
   slug        String    @unique
   description String?
+  imageUrl    String?
+  imagePublicId String?
   active      Boolean   @default(true)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
@@ -99,6 +101,8 @@ model Brand {
   id          Int       @id @default(autoincrement())
   name        String    @unique
   slug        String    @unique
+  imageUrl    String?
+  imagePublicId String?
   active      Boolean   @default(true)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
@@ -153,6 +157,7 @@ model ProductImage {
   id        Int      @id @default(autoincrement())
   productId Int
   url       String
+  publicId  String?
   altText   String?
   sortOrder Int      @default(0)
 
