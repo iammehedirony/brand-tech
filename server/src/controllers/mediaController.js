@@ -1,7 +1,7 @@
 import prisma from '../lib/prisma.js'
 import AppError from '../utils/AppError.js'
 import catchAsync from '../utils/catchAsync.js'
-import { destroyAsset, uploadBuffer } from '../utils/cloudinaryUpload.js'
+import { destroyAsset, destroyAssets, uploadBuffer } from '../utils/cloudinaryUpload.js'
 import { sendSuccess } from '../utils/response.js'
 
 function requireFile(file) {
@@ -33,11 +33,13 @@ export const uploadProductImages = catchAsync(async (request, response) => {
   if (!product) throw new AppError('Product not found.', 404)
 
   const uploaded = []
+  const uploadedPublicIds = []
   try {
     for (const file of files) {
       const result = await uploadBuffer(file.buffer, {
         folder: `brandtech/products/${product.id}`,
       })
+      uploadedPublicIds.push(result.public_id)
       const image = await prisma.productImage.create({
         data: {
           productId: product.id,
@@ -50,9 +52,7 @@ export const uploadProductImages = catchAsync(async (request, response) => {
       uploaded.push({ ...image, ...imageResult(result) })
     }
   } catch (error) {
-    await Promise.allSettled(
-      uploaded.map((image) => destroyAsset(image.publicId)),
-    )
+    await destroyAssets(uploadedPublicIds)
     throw error
   }
 
@@ -69,13 +69,21 @@ export const uploadCategoryImage = catchAsync(async (request, response) => {
   const result = await uploadBuffer(file.buffer, {
     folder: `brandtech/categories/${category.id}`,
   })
-  const updated = await prisma.category.update({
-    where: { id: category.id },
-    data: {
-      imageUrl: result.secure_url,
-      imagePublicId: result.public_id,
-    },
-  })
+
+  let updated
+  try {
+    updated = await prisma.category.update({
+      where: { id: category.id },
+      data: {
+        imageUrl: result.secure_url,
+        imagePublicId: result.public_id,
+      },
+    })
+  } catch (error) {
+    await destroyAsset(result.public_id)
+    throw error
+  }
+  await destroyAsset(category.imagePublicId)
   return sendSuccess(response, { category: updated, image: imageResult(result) })
 })
 
@@ -89,12 +97,20 @@ export const uploadBrandImage = catchAsync(async (request, response) => {
   const result = await uploadBuffer(file.buffer, {
     folder: `brandtech/brands/${brand.id}`,
   })
-  const updated = await prisma.brand.update({
-    where: { id: brand.id },
-    data: {
-      imageUrl: result.secure_url,
-      imagePublicId: result.public_id,
-    },
-  })
+
+  let updated
+  try {
+    updated = await prisma.brand.update({
+      where: { id: brand.id },
+      data: {
+        imageUrl: result.secure_url,
+        imagePublicId: result.public_id,
+      },
+    })
+  } catch (error) {
+    await destroyAsset(result.public_id)
+    throw error
+  }
+  await destroyAsset(brand.imagePublicId)
   return sendSuccess(response, { brand: updated, image: imageResult(result) })
 })

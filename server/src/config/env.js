@@ -32,6 +32,7 @@ export const env = Object.freeze({
   nodeEnv: process.env.NODE_ENV || 'development',
   port,
   clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
+  manualBkashNumber: process.env.BKASH_MERCHANT_NUMBER || '',
   databaseUrl,
   jwtSecret,
   jwtRefreshSecret,

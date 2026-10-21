@@ -2,6 +2,7 @@ import prisma from '../lib/prisma.js'
 import AppError from '../utils/AppError.js'
 import catchAsync from '../utils/catchAsync.js'
 import { sendSuccess } from '../utils/response.js'
+import { destroyAssets } from '../utils/cloudinaryUpload.js'
 
 const productInclude = {
   category: true,
@@ -47,9 +48,15 @@ export const updateProduct = catchAsync(async (request, response) => {
     brandId,
     ...data
   } = request.body
+  const oldPublicIds = []
   const product = await prisma.$transaction(async (transaction) => {
     await transaction.product.findUniqueOrThrow({ where: { id: request.params.id } })
     if (images !== undefined) {
+      const oldImages = await transaction.productImage.findMany({
+        where: { productId: request.params.id },
+        select: { publicId: true },
+      })
+      oldPublicIds.push(...oldImages.map(({ publicId }) => publicId))
       await transaction.productImage.deleteMany({ where: { productId: request.params.id } })
       data.images = { create: images }
     }
@@ -67,13 +74,17 @@ export const updateProduct = catchAsync(async (request, response) => {
       include: productInclude,
     })
   })
+  await destroyAssets(oldPublicIds)
   return sendSuccess(response, { product })
 })
 
 export const deleteProduct = catchAsync(async (request, response) => {
   const product = await prisma.product.findUnique({
     where: { id: request.params.id },
-    include: { _count: { select: { orderItems: true } } },
+    include: {
+      _count: { select: { orderItems: true } },
+      images: { select: { publicId: true } },
+    },
   })
   if (!product) throw new AppError('Product not found.', 404)
   if (product._count.orderItems > 0) {
@@ -82,6 +93,7 @@ export const deleteProduct = catchAsync(async (request, response) => {
       409,
     )
   }
+  await destroyAssets(product.images.map(({ publicId }) => publicId))
   await prisma.product.delete({ where: { id: request.params.id } })
   return sendSuccess(response, { message: 'Product deleted successfully.' })
 })
@@ -119,6 +131,7 @@ function taxonomyController(model, singular) {
           409,
         )
       }
+      await destroyAssets([record.imagePublicId])
       await prisma[model].delete({ where: { id: request.params.id } })
       return sendSuccess(response, { message: `${singular} deleted successfully.` })
     }),

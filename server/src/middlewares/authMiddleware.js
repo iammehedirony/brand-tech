@@ -25,6 +25,11 @@ export async function authenticate(request, _response, next) {
   }
 }
 
+export async function optionalAuthenticate(request, _response, next) {
+  if (!request.headers.authorization) return next()
+  return authenticate(request, _response, next)
+}
+
 export function requireRole(...roles) {
   return (request, _response, next) => {
     if (!request.user || !roles.includes(request.user.role)) {
