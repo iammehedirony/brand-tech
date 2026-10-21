@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useCart } from '../../hooks/useCart'
 import { useCatalogQuery } from '../../hooks/queries/useCatalogQuery'
+import { useAdminSummary } from '../../hooks/queries/useAdminResources'
 import { canAccess, money } from '../../lib/admin'
 import Icon from '../ui/Icon'
 
@@ -37,6 +38,7 @@ function badge(status) {
 export default function AdminDashboard() {
   const { db } = useCatalogQuery()
   const { currentUser } = useCart()
+  const summaryQuery = useAdminSummary(Boolean(currentUser))
   const settings = db.settings || {}
   const orders = db.orders || []
   const products = db.products || []
@@ -49,6 +51,7 @@ export default function AdminDashboard() {
   )
   const outOfStock = products.filter((product) => Number(product.stock) <= 0)
   const average = activeOrders.length ? Math.round(revenue / activeOrders.length) : 0
+  const summary = summaryQuery.data
 
   const days = buildDays(activeOrders)
   const maxDay = Math.max(1, ...days.map((day) => day.total))
@@ -84,19 +87,24 @@ export default function AdminDashboard() {
       <div className="bt-adm-stats">
         <div className="bt-adm-stat">
           <span><Icon name="chart" size={11} /> Total revenue</span>
-          <b>{money(revenue, settings)}</b>
+          <b>{money(summary?.sales?.revenue ?? revenue, settings)}</b>
           <small>Excluding cancelled orders</small>
         </div>
         <div className="bt-adm-stat">
           <span><Icon name="cart" size={11} /> Orders</span>
-          <b>{orders.length}</b>
-          <small>{pending} pending · {activeOrders.length} active</small>
+          <b>{summary?.orders?.total ?? orders.length}</b>
+          <small>{summary?.orders?.statusBreakdown?.PENDING ?? pending} pending · {activeOrders.length} active</small>
         </div>
         <div className="bt-adm-stat">
           <span><Icon name="user" size={11} /> Customers</span>
-          <b>{customers.length}</b>
+          <b>{summary?.customers?.total ?? customers.length}</b>
           <small>{average ? `${money(average, settings)} average order` : 'No sales yet'}</small>
         </div>
+        {summaryQuery.error ? (
+          <div className="bt-adm-login-note" role="alert">
+            Live dashboard metrics are unavailable. Showing cached catalog data.
+          </div>
+        ) : null}
         <div className="bt-adm-stat">
           <span><Icon name="alert" size={11} /> Stock attention</span>
           <b>{lowStock.length}</b>

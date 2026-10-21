@@ -90,7 +90,7 @@ export default function HeroCarousel({ banners }) {
 
       <div className="bt-store-rig">
         {banner.logo ? (
-          <img src={banner.logo} alt="" className="bt-hero-logo" />
+          <img src={banner.logo} alt="" className="bt-hero-logo" loading="eager" fetchPriority="high" />
         ) : (
           <>
             <div className="bt-tower" aria-hidden="true" />

@@ -1,23 +1,27 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Route, Routes, useParams } from 'react-router-dom'
-import AdminDashboard from '../components/admin/AdminDashboard'
-import AdminSection from '../components/admin/AdminSection'
-import AdminShell from '../components/admin/AdminShell'
+import ProtectedRoute from '../components/auth/ProtectedRoute'
 import StorefrontLayout from '../components/layout/StorefrontLayout'
-import AccountPage from '../pages/AccountPage'
-import BuilderPage from '../pages/BuilderPage'
-import CartPage from '../pages/CartPage'
-import CategoriesPage from '../pages/CategoriesPage'
-import CategoryPage from '../pages/CategoryPage'
-import CheckoutPage from '../pages/CheckoutPage'
-import ComparePage from '../pages/ComparePage'
-import HomePage from '../pages/HomePage'
-import NotFoundPage from '../pages/NotFoundPage'
-import OffersPage from '../pages/OffersPage'
-import ProductPage from '../pages/ProductPage'
-import SearchPage from '../pages/SearchPage'
-import SupportPage from '../pages/SupportPage'
-import TrackOrderPage from '../pages/TrackOrderPage'
-import WishlistPage from '../pages/WishlistPage'
+
+const AdminDashboard = lazy(() => import('../components/admin/AdminDashboard'))
+const AdminSection = lazy(() => import('../components/admin/AdminSection'))
+const AdminShell = lazy(() => import('../components/admin/AdminShell'))
+const AccountPage = lazy(() => import('../pages/AccountPage'))
+const BuilderPage = lazy(() => import('../pages/BuilderPage'))
+const CartPage = lazy(() => import('../pages/CartPage'))
+const CategoriesPage = lazy(() => import('../pages/CategoriesPage'))
+const CategoryPage = lazy(() => import('../pages/CategoryPage'))
+const CheckoutPage = lazy(() => import('../pages/CheckoutPage'))
+const ComparePage = lazy(() => import('../pages/ComparePage'))
+const HomePage = lazy(() => import('../pages/HomePage'))
+const NotFoundPage = lazy(() => import('../pages/NotFoundPage'))
+const OffersPage = lazy(() => import('../pages/OffersPage'))
+const OrderConfirmationPage = lazy(() => import('../pages/OrderConfirmationPage'))
+const ProductPage = lazy(() => import('../pages/ProductPage'))
+const SearchPage = lazy(() => import('../pages/SearchPage'))
+const SupportPage = lazy(() => import('../pages/SupportPage'))
+const TrackOrderPage = lazy(() => import('../pages/TrackOrderPage'))
+const WishlistPage = lazy(() => import('../pages/WishlistPage'))
 
 function BuilderRoute() {
   const { payload } = useParams()
@@ -27,7 +31,8 @@ function BuilderRoute() {
 export default function AppRouter() {
   return (
     <BrowserRouter>
-      <Routes>
+      <Suspense fallback={<div className="bt-route-loading" role="status">Loading page...</div>}>
+        <Routes>
         <Route path="/admin" element={<AdminShell />}>
           <Route index element={<AdminDashboard />} />
           <Route path="dashboard" element={<AdminDashboard />} />
@@ -45,14 +50,23 @@ export default function AppRouter() {
           <Route path="offers" element={<OffersPage />} />
           <Route path="cart" element={<CartPage />} />
           <Route path="wishlist" element={<WishlistPage />} />
-          <Route path="checkout" element={<CheckoutPage />} />
+          <Route
+            path="checkout"
+            element={
+              <ProtectedRoute>
+                <CheckoutPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="order-confirmation" element={<ProtectedRoute><OrderConfirmationPage /></ProtectedRoute>} />
           <Route path="account" element={<AccountPage />} />
           <Route path="support/track-order" element={<TrackOrderPage />} />
           <Route path="support/compare" element={<ComparePage />} />
           <Route path="support/*" element={<SupportPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
-      </Routes>
+        </Routes>
+      </Suspense>
     </BrowserRouter>
   )
 }

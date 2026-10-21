@@ -1,13 +1,25 @@
 import { Link } from 'react-router-dom'
 import Icon from '../components/ui/Icon'
-import { categoryPath, getStoreCategories } from '../data/navigation'
-import { useCatalogQuery } from '../hooks/queries/useCatalogQuery'
-import { getProductCounts } from '../lib/catalog'
+import { categoryPath } from '../data/navigation'
+import { useCategoriesQuery, useProductsQuery } from '../hooks/queries/useCatalogResources'
 
 export default function CategoriesPage() {
-  const { db } = useCatalogQuery()
-  const categories = getStoreCategories(db)
-  const counts = getProductCounts(db)
+  const categoriesQuery = useCategoriesQuery()
+  const productsQuery = useProductsQuery({ page: 1, limit: 100 })
+  const categories = categoriesQuery.data || []
+  const products = productsQuery.data?.products || []
+  const counts = products.reduce((result, product) => {
+    const name = product.category?.name || product.cat
+    if (name) result[name] = (result[name] || 0) + 1
+    return result
+  }, {})
+
+  if (categoriesQuery.isLoading || productsQuery.isLoading) {
+    return <div className="bt-empty-state" aria-live="polite">Loading categories...</div>
+  }
+  if (categoriesQuery.error || productsQuery.error) {
+    return <div className="bt-empty-state" role="alert">Could not load categories.</div>
+  }
 
   return (
     <section>
@@ -33,7 +45,7 @@ export default function CategoriesPage() {
         {categories.map((category) => (
           <Link
             key={category.id || category.name}
-            to={categoryPath(category.name)}
+            to={categoryPath(category.slug || category.name)}
             className="bt-glass group flex min-w-0 items-center gap-3 rounded-[18px] p-4 transition duration-200 hover:-translate-y-0.5 hover:border-primary/50"
           >
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary">

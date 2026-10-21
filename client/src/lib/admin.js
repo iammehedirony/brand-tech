@@ -25,26 +25,26 @@ export function moduleLabel(key) {
 }
 
 export function isStaff(user) {
-  return Boolean(user && user.role !== 'customer')
+  return Boolean(user && !['customer', 'CUSTOMER'].includes(user.role))
 }
 
 export function permissionsFor(user) {
-  if (!user || user.role === 'customer') return []
-  if (Number(user.id) === 1 || user.role === 'admin') return [...ALL_PERMISSIONS]
+  if (!user || ['customer', 'CUSTOMER'].includes(user.role)) return []
+  if (Number(user.id) === 1 || ['admin', 'ADMIN'].includes(user.role)) return [...ALL_PERMISSIONS]
   if (Array.isArray(user.perms) && user.perms.length) return user.perms
-  return ROLE_PERMISSIONS[user.role] || []
+  return ROLE_PERMISSIONS[user.role] || ROLE_PERMISSIONS[String(user.role || '').toLowerCase()] || []
 }
 
 export function canAccess(user, section) {
   if (!isStaff(user)) return false
   if (section === 'dashboard') return true
-  if (Number(user.id) === 1 || user.role === 'admin') return true
+  if (Number(user.id) === 1 || ['admin', 'ADMIN'].includes(user.role)) return true
   return permissionsFor(user).includes(section)
 }
 
 export function getInitialSection(user) {
   if (!user) return 'dashboard'
-  if (Number(user.id) === 1 || user.role === 'admin') return 'dashboard'
+  if (Number(user.id) === 1 || ['admin', 'ADMIN'].includes(user.role)) return 'dashboard'
   return permissionsFor(user)[0] || ''
 }
 

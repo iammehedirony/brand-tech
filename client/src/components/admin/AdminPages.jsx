@@ -1,7 +1,14 @@
 import { useMemo, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Link, useOutletContext } from 'react-router-dom'
 import { useCart } from '../../hooks/useCart'
 import { useCatalogQuery } from '../../hooks/queries/useCatalogQuery'
+import { useAdminReports } from '../../hooks/queries/useAdminResources'
+import {
+  updateAdminPaymentStatus,
+  updateAdminProduct,
+} from '../../lib/services/adminService'
+import { queryKeys } from '../../lib/query/queryKeys'
 import {
   appendLog,
   dateTimeLabel,
@@ -43,9 +50,9 @@ function productName(db, id) {
 }
 
 export function AdminInventory() {
-  const { db, updateDb } = useCatalogQuery()
-  const { currentUser } = useCart()
+  const { db } = useCatalogQuery()
   const { notify } = useOutletContext()
+  const queryClient = useQueryClient()
   const [edits, setEdits] = useState({})
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('all')
@@ -74,24 +81,18 @@ export function AdminInventory() {
     setEdits((current) => ({ ...current, [id]: value }))
   }
 
-  function save() {
+  async function save() {
     if (!changed.length) return
-    const changes = Object.fromEntries(changed)
-    updateDb((currentDb) => ({
-      ...currentDb,
-      products: (currentDb.products || []).map((product) =>
-        changes[product.id] !== undefined
-          ? { ...product, stock: Math.max(0, Number(changes[product.id]) || 0) }
-          : product,
-      ),
-      log: appendLog(
-        currentDb,
-        `Updated stock for ${changed.length} product${changed.length === 1 ? '' : 's'}`,
-        currentUser,
-      ),
-    }))
-    setEdits({})
-    notify(`Stock saved for ${changed.length} product${changed.length === 1 ? '' : 's'}.`)
+    try {
+      await Promise.all(changed.map(([id, value]) =>
+        updateAdminProduct({ id, stock: Math.max(0, Number(value) || 0) }),
+      ))
+      await queryClient.invalidateQueries({ queryKey: queryKeys.catalog.snapshot })
+      setEdits({})
+      notify(`Stock saved for ${changed.length} product${changed.length === 1 ? '' : 's'}.`)
+    } catch (error) {
+      notify(error.apiError?.message || error.message)
+    }
   }
 
   const low = (db.products || []).filter((product) => Number(product.stock) > 0 && Number(product.stock) <= threshold).length
@@ -176,9 +177,9 @@ export function AdminInventory() {
 }
 
 export function AdminPayments() {
-  const { db, updateDb } = useCatalogQuery()
-  const { currentUser } = useCart()
+  const { db } = useCatalogQuery()
   const { notify } = useOutletContext()
+  const queryClient = useQueryClient()
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('all')
   const settings = db.settings || {}
@@ -195,19 +196,20 @@ export function AdminPayments() {
   const awaiting = orders.filter((order) => order.payStatus === 'Awaiting verification')
   const outstanding = orders.filter((order) => order.payStatus === 'Unpaid')
 
-  function setPayStatus(order, payStatus) {
-    updateDb((currentDb) => ({
-      ...currentDb,
-      orders: (currentDb.orders || []).map((item) =>
-        Number(item.id) === Number(order.id) ? { ...item, payStatus } : item,
-      ),
-      log: appendLog(
-        currentDb,
-        `Marked order #${order.id} payment as ${payStatus}`,
-        currentUser,
-      ),
-    }))
-    notify(`Order #${order.id} marked ${payStatus.toLowerCase()}.`)
+  async function setPayStatus(order, payStatus) {
+    const paymentStatus = {
+      Unpaid: 'UNPAID',
+      'Awaiting verification': 'AWAITING_VERIFICATION',
+      Paid: 'PAID',
+      Refunded: 'REFUNDED',
+    }[payStatus] || payStatus
+    try {
+      await updateAdminPaymentStatus({ id: order.id, paymentStatus })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.admin.orders })
+      notify(`Order #${order.id} marked ${payStatus.toLowerCase()}.`)
+    } catch (error) {
+      notify(error.apiError?.message || error.message)
+    }
   }
 
   return (
@@ -274,6 +276,7 @@ export function AdminPayments() {
 export function AdminReports() {
   const { db } = useCatalogQuery()
   const { notify } = useOutletContext()
+  const adminReports = useAdminReports({}, true)
   const settings = db.settings || {}
   const active = (db.orders || []).filter((order) => order.status !== 'Cancelled')
   const revenue = active.reduce((sum, order) => sum + Number(order.total || 0), 0)
@@ -294,6 +297,10 @@ export function AdminReports() {
 
   const categoryRows = Object.entries(categories).sort((first, second) => second[1] - first[1])
   const productRows = Object.entries(products).sort((first, second) => second[1].units - first[1].units)
+  const serverSales = adminReports.sales.data?.report
+  const serverProducts = adminReports.products.data?.products
+  const reportRevenue = serverSales?.totals?.revenue ?? revenue
+  const reportOrders = serverSales?.totals?.orders ?? active.length
   const maxCategory = Math.max(1, ...categoryRows.map((row) => row[1]))
   const statusCounts = ['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled'].map((status) => [
     status,
@@ -305,8 +312,8 @@ export function AdminReports() {
       ['BrandTech report', today()],
       [],
       ['Metric', 'Value'],
-      ['Revenue (excl. cancelled)', revenue],
-      ['Orders (excl. cancelled)', active.length],
+      ['Revenue (excl. cancelled)', reportRevenue],
+      ['Orders (excl. cancelled)', reportOrders],
       ['Average order', average],
       ['Customers', (db.users || []).filter((user) => user.role === 'customer').length],
       [],
@@ -332,11 +339,16 @@ export function AdminReports() {
       </PageHead>
 
       <div className="bt-adm-stats">
-        <div className="bt-adm-stat"><span>Revenue</span><b>{money(revenue, settings)}</b><small>Excluding cancelled orders</small></div>
-        <div className="bt-adm-stat"><span>Active orders</span><b>{active.length}</b><small>{db.orders?.length || 0} orders total</small></div>
+        <div className="bt-adm-stat"><span>Revenue</span><b>{money(reportRevenue, settings)}</b><small>Server report · excluding cancelled</small></div>
+        <div className="bt-adm-stat"><span>Active orders</span><b>{reportOrders}</b><small>{db.orders?.length || 0} orders total</small></div>
         <div className="bt-adm-stat"><span>Average order</span><b>{money(average, settings)}</b><small>Across active orders</small></div>
         <div className="bt-adm-stat"><span>Customers</span><b>{(db.users || []).filter((user) => user.role === 'customer').length}</b><small>Registered customers</small></div>
       </div>
+      {adminReports.sales.error || adminReports.products.error ? (
+        <div className="bt-adm-login-note" role="alert">
+          Some live report data is unavailable. Cached values are being shown.
+        </div>
+      ) : null}
 
       <div className="bt-adm-report-grid">
         <section className="bt-adm-panel">
@@ -370,7 +382,10 @@ export function AdminReports() {
           <table className="bt-adm-table">
             <thead><tr><th>#</th><th>Product</th><th>Units sold</th><th>Revenue</th></tr></thead>
             <tbody>
-              {productRows.slice(0, 12).map(([name, stats], index) => (
+              {(serverProducts?.length
+                ? serverProducts.map((item) => [item.name, { units: item.unitsSold, revenue: item.revenue }])
+                : productRows
+              ).slice(0, 12).map(([name, stats], index) => (
                 <tr key={name}>
                   <td>{index + 1}</td>
                   <td><span className="main">{name}</span></td>

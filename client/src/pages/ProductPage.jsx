@@ -6,20 +6,23 @@ import RatingStars from '../components/catalog/RatingStars'
 import {
   getComparingPrice,
   getDiscountPercent,
-  getProductQuestions,
   getProductRating,
-  getProductReviews,
   getSellingPrice,
   getSimilarProducts,
   getStockState,
-  getStoreProduct,
   getStoreProducts,
   isFlashActive,
   parseSpecs,
 } from '../lib/catalog'
 import { formatPrice, formatRating } from '../lib/format'
 import { useCart } from '../hooks/useCart'
+import { useAuth } from '../hooks/queries/useAuth'
+import {
+  useFeedbackMutations,
+  useProductFeedback,
+} from '../hooks/queries/useFeedbackResources'
 import { useCatalogQuery } from '../hooks/queries/useCatalogQuery'
+import { useProductQuery } from '../hooks/queries/useCatalogResources'
 import { categoryPath } from '../data/navigation'
 
 const TABS = [
@@ -44,15 +47,23 @@ function ProductDetail({ product, db }) {
     compare,
     cartLines,
   } = useCart()
+  const { currentUser } = useAuth()
+  const { reviewsQuery, questionsQuery } = useProductFeedback(product.id)
+  const {
+    reviewMutation,
+    deleteReviewMutation,
+    questionMutation,
+  } = useFeedbackMutations(product.id)
   const settings = db.settings
   const price = getSellingPrice(product, settings)
   const compareAt = getComparingPrice(product, settings)
   const discount = getDiscountPercent(product, settings)
   const flash = isFlashActive(product, settings)
   const stock = getStockState(product, settings.lowStock)
-  const rating = getProductRating(db, product.id)
-  const reviews = getProductReviews(db, product.id)
-  const questions = getProductQuestions(db, product.id)
+  const fallbackRating = getProductRating(db, product.id)
+  const reviews = reviewsQuery.data?.reviews || []
+  const rating = reviewsQuery.data?.summary || fallbackRating
+  const questions = questionsQuery.data || []
   const similar = getSimilarProducts(getStoreProducts(db), product)
   const specs = parseSpecs(product.specs)
   const features = String(product.features || '')
@@ -66,6 +77,10 @@ function ProductDetail({ product, db }) {
   const [quantity, setQuantity] = useState(1)
   const [payment, setPayment] = useState('cash')
   const [actionNote, setActionNote] = useState('')
+  const [questionText, setQuestionText] = useState('')
+  const [reviewForm, setReviewForm] = useState({ rating: 5, title: '', text: '' })
+  const [feedbackNote, setFeedbackNote] = useState('')
+  const [feedbackError, setFeedbackError] = useState('')
   const outOfStock = Number(product.stock) <= 0
   const activeImage = images[Math.min(imageIndex, images.length - 1)]
   const wished = wishlist.includes(Number(product.id))
@@ -125,6 +140,43 @@ function ProductDetail({ product, db }) {
           : 'Removed from the compare list.',
       )
     }
+  }
+
+  function submitQuestion(event) {
+      event.preventDefault()
+      setFeedbackError('')
+      setFeedbackNote('')
+      questionMutation.mutate(
+        { productId: Number(product.id), question: questionText.trim() },
+        {
+          onSuccess: () => {
+            setQuestionText('')
+            setFeedbackNote('Your question has been submitted.')
+          },
+          onError: (error) => setFeedbackError(error.apiError?.message || error.message),
+        },
+      )
+    }
+
+  function submitReview(event) {
+      event.preventDefault()
+      setFeedbackError('')
+      setFeedbackNote('')
+      reviewMutation.mutate(
+        {
+          productId: Number(product.id),
+          rating: Number(reviewForm.rating),
+          title: reviewForm.title.trim() || null,
+          text: reviewForm.text.trim(),
+        },
+        {
+          onSuccess: () => {
+            setReviewForm({ rating: 5, title: '', text: '' })
+            setFeedbackNote('Your review has been submitted.')
+          },
+          onError: (error) => setFeedbackError(error.apiError?.message || error.message),
+        },
+      )
   }
 
   async function copyProductLink() {
@@ -221,11 +273,11 @@ function ProductDetail({ product, db }) {
                 Warranty: <b>{product.warranty}</b>
               </span>
             ) : null}
-            {rating.count ? (
+            {(rating.count ?? rating.total) ? (
               <span className="bt-pdp-rating">
                 <RatingStars
                   rating={rating.average}
-                  count={rating.count}
+                  count={rating.count ?? rating.total}
                   showValue
                   size={14}
                 />
@@ -408,12 +460,39 @@ function ProductDetail({ product, db }) {
 
       <section className="bt-pdp-panel" id="pqa">
         <h2>Questions ({questions.length})</h2>
+        {questionsQuery.isLoading ? <p>Loading questions...</p> : null}
+        {questionsQuery.error ? (
+          <p className="bt-form-error" role="alert">
+            Questions could not be loaded. Please try again later.
+          </p>
+        ) : null}
+        {currentUser ? (
+          <form className="bt-feedback-form" onSubmit={submitQuestion}>
+            <label className="bt-label">
+              Ask about this product
+              <textarea
+                className="bt-input bt-textarea"
+                rows="3"
+                value={questionText}
+                onChange={(event) => setQuestionText(event.target.value)}
+                minLength={3}
+                maxLength={2000}
+                required
+              />
+            </label>
+            <button type="submit" className="bt-button" disabled={questionMutation.isPending}>
+              {questionMutation.isPending ? 'Submitting...' : 'Ask question'}
+            </button>
+          </form>
+        ) : (
+          <p><Link to={`/account?redirect=/p/${product.id}`}>Sign in</Link> to ask a question.</p>
+        )}
         {questions.length ? (
           questions.map((question) => (
             <div className="bt-question" key={question.id}>
               <b>Q: {question.q}</b>
               <small>
-                {question.user} · {question.date}
+                {question.user} · {question.date ? new Date(question.date).toLocaleDateString() : ''}
               </small>
               <p>
                 {question.answer ? (
@@ -433,6 +512,41 @@ function ProductDetail({ product, db }) {
 
       <section className="bt-pdp-panel" id="prev">
         <h2>Reviews ({reviews.length})</h2>
+        {reviewsQuery.isLoading ? <p>Loading reviews...</p> : null}
+        {reviewsQuery.error ? (
+          <p className="bt-form-error" role="alert">
+            Reviews could not be loaded. Please try again later.
+          </p>
+        ) : null}
+        {currentUser ? (
+          <form className="bt-feedback-form" onSubmit={submitReview}>
+            <label className="bt-label">
+              Your rating
+              <select
+                className="bt-input"
+                value={reviewForm.rating}
+                onChange={(event) => setReviewForm((form) => ({ ...form, rating: event.target.value }))}
+              >
+                {[5, 4, 3, 2, 1].map((value) => <option key={value} value={value}>{value} / 5</option>)}
+              </select>
+            </label>
+            <label className="bt-label">
+              Review title (optional)
+              <input className="bt-input" value={reviewForm.title} onChange={(event) => setReviewForm((form) => ({ ...form, title: event.target.value }))} maxLength={150} />
+            </label>
+            <label className="bt-label">
+              Your review
+              <textarea className="bt-input bt-textarea" rows="4" value={reviewForm.text} onChange={(event) => setReviewForm((form) => ({ ...form, text: event.target.value }))} minLength={3} maxLength={5000} required />
+            </label>
+            <button type="submit" className="bt-button" disabled={reviewMutation.isPending}>
+              {reviewMutation.isPending ? 'Submitting...' : 'Submit review'}
+            </button>
+          </form>
+        ) : (
+          <p><Link to={`/account?redirect=/p/${product.id}`}>Sign in</Link> to write a review.</p>
+        )}
+        {feedbackNote ? <p className="bt-form-help" role="status">{feedbackNote}</p> : null}
+        {feedbackError ? <p className="bt-form-error" role="alert">{feedbackError}</p> : null}
         {reviews.length ? (
           <>
             <div className="bt-review-summary">
@@ -443,8 +557,20 @@ function ProductDetail({ product, db }) {
               <div className="bt-review" key={review.id}>
                 <RatingStars rating={review.rating} size={14} />
                 <b>{review.user}</b>
-                <small>· {review.date}</small>
+                <small>· {review.date ? new Date(review.date).toLocaleDateString() : ''}</small>
+                {review.verifiedPurchase ? <span className="bt-verified-badge">Verified purchase</span> : null}
+                {review.title ? <strong>{review.title}</strong> : null}
                 <p>{review.text}</p>
+                {currentUser && Number(review.userId) === Number(currentUser.id) ? (
+                  <button
+                    type="button"
+                    className="bt-text-button"
+                    disabled={deleteReviewMutation.isPending}
+                    onClick={() => deleteReviewMutation.mutate(review.id)}
+                  >
+                    Delete your review
+                  </button>
+                ) : null}
               </div>
             ))}
           </>
@@ -477,9 +603,14 @@ function ProductDetail({ product, db }) {
 export default function ProductPage() {
   const { productId } = useParams()
   const { db } = useCatalogQuery()
-  const product = getStoreProduct(db, productId)
+  const productQuery = useProductQuery(productId?.replace(/^\d+-/, ''))
+  const product = productQuery.data
 
-  if (!product) {
+  if (productQuery.isLoading) {
+    return <div className="bt-empty-state" aria-live="polite">Loading product...</div>
+  }
+
+  if (productQuery.error || !product) {
     return (
       <section className="bt-empty-state">
         <span>

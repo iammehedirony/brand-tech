@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useCart } from '../../hooks/useCart'
+import { useAuth } from '../../hooks/queries/useAuth'
 import { useCatalogQuery } from '../../hooks/queries/useCatalogQuery'
 import {
   ADMIN_NAV,
@@ -152,7 +153,8 @@ function Denied({ user, signOut }) {
 }
 
 export default function AdminShell() {
-  const { currentUser, signOut } = useCart()
+  const { signOut } = useCart()
+  const { currentUser, isLoading } = useAuth()
   const { db } = useCatalogQuery()
   const location = useLocation()
   const [navOpen, setNavOpen] = useState(false)
@@ -161,9 +163,15 @@ export default function AdminShell() {
 
   const section = location.pathname.split('/')[2] || 'dashboard'
   const staff = isStaff(currentUser)
-  const allowed = staff && canAccess(currentUser, section)
+  const adminAuthorized = Boolean(
+    currentUser &&
+      (currentUser.role === 'ADMIN' ||
+        currentUser.role === 'admin' ||
+        Number(currentUser.id) === 1),
+  )
+  const allowed = adminAuthorized && canAccess(currentUser, section)
   const firstAllowed =
-    staff &&
+    adminAuthorized &&
     (ADMIN_NAV.flatMap((group) => group.items).find(([key]) =>
       canAccess(currentUser, key),
     )?.[0] ||
@@ -186,6 +194,16 @@ export default function AdminShell() {
 
   function notify(message) {
     setToast(message)
+  }
+
+  if (isLoading) {
+    return (
+      <div className="bt-admin">
+        <div className="bt-adm-denied" aria-live="polite">
+          <h2>Checking your session...</h2>
+        </div>
+      </div>
+    )
   }
 
   if (!staff) return <AdminLogin customer={currentUser} />

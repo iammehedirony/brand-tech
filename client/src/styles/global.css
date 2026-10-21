@@ -2,7 +2,6 @@
 @config '../../tailwind.config.js';
 
 :root {
-  color-scheme: dark;
   --bt-bg: #07070a;
   --bt-text: #f4f4f6;
   --bt-muted: #a5a8b0;
@@ -483,4 +482,14 @@ html[data-theme='light'] {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+:root {
+  color-scheme: dark;
+}
+
+.bt-route-loading {
+  display: grid;
+  min-height: 40vh;
+  place-items: center;
+  color: var(--bt-muted);
 }

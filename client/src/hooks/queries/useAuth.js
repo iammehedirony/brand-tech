@@ -15,7 +15,8 @@ export function useAuth() {
 
   return {
     currentUser: userQuery.data || null,
-    isLoading: userQuery.isLoading,
+    isLoading: hasToken && userQuery.isLoading,
+    isAuthenticated: Boolean(userQuery.data),
     error: userQuery.error,
   }
 }

@@ -27,7 +27,7 @@ export default function BrandMarquee({ brands, title = 'Shop by brand' }) {
                   tabIndex={group === 1 ? -1 : undefined}
                 >
                   {brand.logo ? (
-                    <img src={brand.logo} alt="" />
+                    <img src={brand.logo} alt="" loading="lazy" />
                   ) : (
                     <span>{brand.name}</span>
                   )}

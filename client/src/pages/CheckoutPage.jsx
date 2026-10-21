@@ -6,11 +6,9 @@ import { BD_LOCATIONS } from '../data/bdLocations'
 import { PAYMENT_METHODS } from '../data/commerceConstants'
 import { useCart } from '../hooks/useCart'
 import { useCatalogQuery } from '../hooks/queries/useCatalogQuery'
-import {
-  calculateTotals,
-  getCouponByCode,
-} from '../lib/commerce'
+import { useUser } from '../hooks/queries/useUser'
 import { formatPrice } from '../lib/format'
+import { useCheckoutMutations } from '../hooks/queries/useOrderResources'
 
 function addressToForm(address, user) {
   return {
@@ -26,9 +24,10 @@ function addressToForm(address, user) {
 
 export default function CheckoutPage() {
   const { db } = useCatalogQuery()
-  const { currentUser, cartLines, subtotal, createOrder } = useCart()
+  const { currentUser, cartLines, subtotal } = useCart()
+  const { addresses } = useUser()
   const navigate = useNavigate()
-  const savedAddress = currentUser?.addrs?.[0] || null
+  const savedAddress = addresses[0] || null
   const [savedId, setSavedId] = useState(
     savedAddress ? String(savedAddress.id) : '',
   )
@@ -42,7 +41,15 @@ export default function CheckoutPage() {
   const [trx, setTrx] = useState('')
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
+  const [serverPricing, setServerPricing] = useState(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [previewError, setPreviewError] = useState('')
   const initializedFor = useRef(null)
+  const {
+    previewMutation,
+    couponMutation,
+    orderMutation,
+  } = useCheckoutMutations()
 
   useEffect(() => {
     if (!currentUser) {
@@ -51,11 +58,11 @@ export default function CheckoutPage() {
     }
     if (initializedFor.current === currentUser.id) return
 
-    const address = currentUser.addrs?.[0] || null
+    const address = addresses[0] || null
     setSavedId(address ? String(address.id) : '')
     setForm(addressToForm(address, currentUser))
     initializedFor.current = currentUser.id
-  }, [currentUser])
+  }, [currentUser, addresses])
 
   const currency = db.settings?.currency
   const divisions = BD_LOCATIONS
@@ -67,12 +74,43 @@ export default function CheckoutPage() {
     (district) => district.name === form.district,
   )
   const upazilas = selectedDistrict?.upazilas || []
-  const totals = calculateTotals({
-    subtotal,
-    coupon,
-    settings: db.settings,
-    district: form.district,
-  })
+  const totals = serverPricing
+    ? {
+        sub: serverPricing.subtotal,
+        disc: serverPricing.discount,
+        delivery: serverPricing.deliveryFee,
+        total: serverPricing.total,
+        free: serverPricing.deliveryFee === 0,
+        deliveryKnown: true,
+      }
+    : { sub: subtotal, disc: 0, delivery: 0, total: subtotal, free: true, deliveryKnown: true }
+
+  useEffect(() => {
+    if (!currentUser || !savedId || !cartLines.length) return
+    let active = true
+    previewMutation.mutateAsync({
+      items: cartLines.map((line) => ({
+        productId: Number(line.id || line.productId),
+        quantity: Number(line.quantity),
+      })),
+      shipping: { addressId: Number(savedId) },
+      ...(coupon?.code ? { couponCode: coupon.code } : {}),
+      deliveryFee: 0,
+    }).then((result) => {
+      if (active) {
+        setServerPricing(result.pricing)
+        setPreviewError('')
+      }
+    }).catch((previewRequestError) => {
+      if (active) {
+        setServerPricing(null)
+        setPreviewError(previewRequestError.apiError?.message || previewRequestError.message)
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [cartLines, coupon?.code, currentUser, previewMutation, savedId])
 
   if (!cartLines.length) {
     return (
@@ -129,7 +167,7 @@ export default function CheckoutPage() {
 
   function applySavedAddress(value) {
     setSavedId(value)
-    const address = currentUser.addrs?.find(
+    const address = addresses.find(
       (item) => String(item.id) === String(value),
     )
     if (address) setForm(addressToForm(address, currentUser))
@@ -155,15 +193,25 @@ export default function CheckoutPage() {
   }
 
   function applyCoupon() {
-    const found = getCouponByCode(db, couponCode)
-    if (!found) {
-      setCoupon(null)
-      setCouponMessage('That coupon is not available.')
-      return
-    }
-
-    setCoupon(found)
-    setCouponMessage(`${found.code} applied: ${found.percent}% off.`)
+    const items = cartLines.map((line) => ({
+      productId: Number(line.id || line.productId),
+      quantity: Number(line.quantity),
+    }))
+    couponMutation.mutate(
+      { code: couponCode, items },
+      {
+        onSuccess: (result) => {
+          setCoupon(result.coupon)
+          setServerPricing(result.pricing)
+          setCouponMessage(`${result.coupon.code} applied.`)
+        },
+        onError: (couponError) => {
+          setCoupon(null)
+          setServerPricing(null)
+          setCouponMessage(couponError.apiError?.message || couponError.message)
+        },
+      },
+    )
   }
 
   function removeCoupon() {
@@ -193,35 +241,48 @@ export default function CheckoutPage() {
       setError('Enter a valid mobile number, like 01712345678.')
       return
     }
-    if (payMethod === 'bKash' && trx.trim().length < 6) {
+    if (payMethod === 'bKash' && trx.trim().length < 4) {
       setError('Enter the bKash TrxID after you send the payment.')
       return
     }
 
-    try {
-      const order = createOrder({
-        ship: {
-          ...form,
-          name: form.name.trim(),
-          phone,
-          address: form.address.trim(),
-          ward: form.ward.trim(),
-        },
-        payMethod,
-        trx: trx.trim(),
-        coupon,
-        note: note.trim(),
-      })
-
-      navigate(
-        `/support/track-order?order=${order.id}&contact=${encodeURIComponent(
-          order.email,
-        )}`,
-        { replace: true },
-      )
-    } catch (orderError) {
-      setError(orderError.message)
+    if (!savedId) {
+      setError('Select a saved delivery address before placing the order.')
+      return
     }
+    if (isSubmitting) return
+    setIsSubmitting(true)
+    setError('')
+    orderMutation.mutate(
+      {
+        items: cartLines.map((line) => ({
+          productId: Number(line.id || line.productId),
+          quantity: Number(line.quantity),
+        })),
+        shipping: { addressId: Number(savedId), note: note.trim() },
+        ...(coupon?.code ? { couponCode: coupon.code } : {}),
+        deliveryFee: 0,
+        paymentMethod: payMethod === 'bKash' ? 'BKASH' : 'COD',
+        ...(trx.trim() ? { transactionRef: trx.trim() } : {}),
+      },
+      {
+        onSuccess: (order) => {
+          navigate(`/order-confirmation?order=${order.id}`, { replace: true })
+        },
+        onError: (orderError) => {
+          const message = orderError.apiError?.message || orderError.message
+          const status = orderError.apiError?.status
+          setError(
+            status === 409
+              ? `The cart or price changed before checkout. ${message} Review your cart and try again.`
+              : payMethod === 'bKash'
+                ? `Payment reference could not be verified. ${message}`
+                : message,
+          )
+          setIsSubmitting(false)
+        },
+      },
+    )
   }
 
   return (
@@ -246,7 +307,7 @@ export default function CheckoutPage() {
               <span className="bt-panel-kicker">Step 1 of 2</span>
             </div>
 
-            {currentUser.addrs?.length ? (
+            {addresses.length ? (
               <label className="bt-label">
                 Saved address
                 <select
@@ -255,7 +316,7 @@ export default function CheckoutPage() {
                   onChange={(event) => applySavedAddress(event.target.value)}
                 >
                   <option value="">Choose a saved address</option>
-                  {currentUser.addrs.map((address) => (
+                  {addresses.map((address) => (
                     <option key={address.id} value={address.id}>
                       {address.label} - {address.address}, {address.district}
                     </option>
@@ -521,9 +582,16 @@ export default function CheckoutPage() {
               {error}
             </p>
           ) : null}
+          {previewError ? (
+            <div className="bt-checkout-alert" role="alert">
+              <b>We need to refresh your checkout</b>
+              <span>{previewError}</span>
+              <small>Stock or pricing may have changed. Review your cart before placing the order.</small>
+            </div>
+          ) : null}
 
-          <button type="submit" className="bt-button is-block">
-            Place order
+          <button type="submit" className="bt-button is-block" disabled={isSubmitting || orderMutation.isPending}>
+            {isSubmitting || orderMutation.isPending ? 'Placing order...' : 'Place order'}
             <Icon name="check" size={17} />
           </button>
           <p className="bt-summary-note">

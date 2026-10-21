@@ -29,6 +29,9 @@ export default function ProductExplorer({
   initialBrand = '',
   showCategoryChips = true,
   emptyMessage = 'Try a different category or clear the filters.',
+  serverMode = false,
+  pagination = null,
+  onPageChange,
 }) {
   const categories = getStoreCategories(db)
   const [category, setCategory] = useState(initialCategory)
@@ -66,7 +69,9 @@ export default function ProductExplorer({
 
   const filtered = useMemo(
     () =>
-      filterProducts(products, {
+      serverMode
+        ? products
+        : filterProducts(products, {
         category,
         brand,
         part,
@@ -75,21 +80,24 @@ export default function ProductExplorer({
         max,
         spec,
         settings,
-      }),
-    [products, category, brand, part, stockOnly, min, max, spec, settings],
+        }),
+    [products, serverMode, category, brand, part, stockOnly, min, max, spec, settings],
   )
 
   const sorted = useMemo(
-    () => sortProducts(filtered, sort, settings),
-    [filtered, sort, settings],
+    () => (serverMode ? filtered : sortProducts(filtered, sort, settings)),
+    [filtered, serverMode, sort, settings],
   )
 
-  const pageCount = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE))
-  const currentPage = Math.min(page, pageCount)
-  const visibleProducts = sorted.slice(
-    (currentPage - 1) * PAGE_SIZE,
-    currentPage * PAGE_SIZE,
-  )
+  const pageCount = serverMode
+    ? Math.max(1, Number(pagination?.totalPages) || 1)
+    : Math.max(1, Math.ceil(sorted.length / PAGE_SIZE))
+  const currentPage = serverMode
+    ? Math.min(Number(pagination?.page) || 1, pageCount)
+    : Math.min(page, pageCount)
+  const visibleProducts = serverMode
+    ? sorted
+    : sorted.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
 
   function selectCategory(nextCategory) {
     setCategory(nextCategory)
@@ -110,7 +118,11 @@ export default function ProductExplorer({
   }
 
   function changePage(nextPage) {
-    setPage(nextPage)
+    if (serverMode && onPageChange) {
+      onPageChange(nextPage)
+    } else {
+      setPage(nextPage)
+    }
     resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
@@ -127,7 +139,10 @@ export default function ProductExplorer({
           </h2>
         </div>
         <span className="bt-result-count" aria-live="polite">
-          {sorted.length} {sorted.length === 1 ? 'product' : 'products'}
+          {serverMode ? Number(pagination?.total) || 0 : sorted.length}{' '}
+          {(serverMode ? Number(pagination?.total) || 0 : sorted.length) === 1
+            ? 'product'
+            : 'products'}
         </span>
       </div>
 

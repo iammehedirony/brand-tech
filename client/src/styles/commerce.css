@@ -698,6 +698,121 @@
   font-size: 16px;
 }
 
+.bt-order-details {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--bt-border);
+}
+
+.bt-confirmation-hero {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  margin-bottom: 14px;
+  padding: 34px 20px;
+  text-align: center;
+}
+
+.bt-confirmation-hero > span {
+  display: grid;
+  width: 64px;
+  height: 64px;
+  place-items: center;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  color: #fff;
+  background: #2caa68;
+}
+
+.bt-confirmation-hero h1 {
+  margin: 0;
+}
+
+.bt-confirmation-hero > p:not(.bt-eyebrow) {
+  color: var(--bt-muted);
+}
+
+.bt-confirmation-card {
+  display: grid;
+  gap: 16px;
+  max-width: 760px;
+  margin-inline: auto;
+}
+
+.bt-confirmation-meta,
+.bt-confirmation-totals {
+  display: grid;
+  gap: 8px;
+}
+
+.bt-confirmation-meta {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.bt-confirmation-meta div,
+.bt-confirmation-totals span,
+.bt-confirmation-totals strong {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.bt-confirmation-meta small {
+  color: var(--bt-muted);
+}
+
+.bt-confirmation-totals {
+  padding-top: 12px;
+  border-top: 1px solid var(--bt-border);
+}
+
+.bt-confirmation-totals strong {
+  padding-top: 8px;
+  border-top: 1px solid var(--bt-border);
+  color: var(--bt-primary);
+}
+
+.bt-checkout-alert {
+  display: grid;
+  gap: 3px;
+  margin: 10px 0;
+  padding: 11px 12px;
+  border: 1px solid rgba(255, 174, 0, 0.4);
+  border-radius: 10px;
+  color: #ffd98a;
+  background: rgba(255, 174, 0, 0.08);
+  font-size: 12px;
+}
+
+.bt-checkout-alert span,
+.bt-checkout-alert small {
+  color: var(--bt-muted);
+}
+
+.bt-feedback-form {
+  display: grid;
+  gap: 10px;
+  max-width: 620px;
+  margin: 14px 0 18px;
+  padding: 14px;
+  border: 1px solid var(--bt-border);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.bt-verified-badge {
+  display: inline-block;
+  width: fit-content;
+  margin: 4px 0;
+  padding: 3px 7px;
+  border-radius: 999px;
+  color: #9ee7b9;
+  background: rgba(44, 170, 104, 0.14);
+  font-size: 10px;
+}
+
 .bt-address-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

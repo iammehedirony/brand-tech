@@ -1,17 +1,43 @@
 import { useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { useCart } from '../../hooks/useCart'
 import { useCatalogQuery } from '../../hooks/queries/useCatalogQuery'
 import {
-  appendLog,
   getFields,
   money,
   moduleLabel,
-  nextId,
   sortRows,
 } from '../../lib/admin'
 import Icon from '../ui/Icon'
 import AdminForm from './AdminForm'
+import {
+  createAdminBanner,
+  createAdminBrand,
+  createAdminCategory,
+  createAdminCoupon,
+  createAdminFaq,
+  createAdminProduct,
+  deleteAdminBanner,
+  deleteAdminBrand,
+  deleteAdminCategory,
+  deleteAdminFaq,
+  deleteAdminOffer,
+  deleteAdminCoupon,
+  deleteAdminProduct,
+  createAdminOffer,
+  updateAdminBanner,
+  updateAdminBrand,
+  updateAdminCategory,
+  updateAdminCoupon,
+  updateAdminFaq,
+  updateAdminOffer,
+  updateAdminOrderStatus,
+  updateAdminPaymentStatus,
+  updateAdminProduct,
+  updateAdminProductStatus,
+} from '../../lib/services/adminService'
+import { queryKeys } from '../../lib/query/queryKeys'
 
 const SINGULAR = {
   products: 'product',
@@ -42,6 +68,83 @@ const SINGULAR = {
 
 const NO_ADD = new Set(['orders'])
 const NO_DELETE = new Set(['orders'])
+
+const backendSections = new Set([
+  'products',
+  'categories',
+  'brands',
+  'banners',
+  'faqs',
+  'offers',
+  'coupons',
+  'orders',
+])
+
+function slugify(value) {
+  return String(value || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '') || `item-${Date.now()}`
+}
+
+function builderPart(value) {
+  const map = {
+    CPU: 'CPU',
+    'CPU Cooler': 'COOLER',
+    Cooler: 'COOLER',
+    Motherboard: 'MOTHERBOARD',
+    RAM: 'MEMORY',
+    Memory: 'MEMORY',
+    Storage: 'STORAGE',
+    'Graphics Card': 'GPU',
+    GPU: 'GPU',
+    'Power Supply': 'PSU',
+    Casing: 'CASE',
+    Case: 'CASE',
+  }
+  return map[value] || value || 'OTHER'
+}
+
+function taxonomyPayload(record) {
+  return {
+    name: record.name,
+    slug: record.slug || slugify(record.name),
+    description: record.description || null,
+    active: record.active !== false,
+  }
+}
+
+function productPayload(record, db) {
+  const category = (db.categories || []).find((item) => item.name === record.cat)
+  const brand = (db.brands || []).find((item) => item.name === record.brand)
+  const tags = (db.tags || []).filter((item) => item.name === record.tag)
+  const images = (Array.isArray(record.images) ? record.images : [])
+    .filter((url) => /^https?:\/\//.test(String(url)))
+    .map((url, index) => ({ url, altText: record.name || null, sortOrder: index }))
+  const payload = {
+    name: record.name,
+    slug: record.slug || slugify(record.name),
+    code: record.code || `BT-${Date.now().toString().slice(-6)}`,
+    description: record.desc || record.description || null,
+    features: record.features || null,
+    price: Number(record.price) || 0,
+    compareAtPrice: Number(record.old) || null,
+    stock: Math.max(0, Number(record.stock) || 0),
+    active: record.active !== false,
+    part: builderPart(record.part),
+    specifications: record.specs || null,
+    warranty: record.warranty || null,
+    categoryId: category?.id || null,
+    brandId: brand?.id || null,
+    images,
+    tagIds: tags.map((tag) => tag.id),
+  }
+  if (record.id && Array.isArray(record.images) && record.images.length && !images.length) {
+    delete payload.images
+  }
+  return payload
+}
 
 function collectionFor(section) {
   if (section === 'customers' || section === 'staff') return 'users'
@@ -471,9 +574,10 @@ function columnsFor(section, db, settings) {
 }
 
 export default function AdminCollection({ section }) {
-  const { db, updateDb } = useCatalogQuery()
+  const { db } = useCatalogQuery()
   const { currentUser } = useCart()
   const { notify } = useOutletContext()
+  const queryClient = useQueryClient()
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState(null)
   const [formOpen, setFormOpen] = useState(false)
@@ -505,10 +609,9 @@ export default function AdminCollection({ section }) {
     setFormOpen(true)
   }
 
-  function saveRecord(record) {
-    const collection = collectionFor(section)
+  async function saveRecord(record) {
     const email = String(record.email || '').trim().toLowerCase()
-    if (collection === 'users' && email) {
+    if (collectionFor(section) === 'users' && email) {
       const duplicate = (db.users || []).some(
         (user) =>
           String(user.email || '').trim().toLowerCase() === email &&
@@ -517,61 +620,105 @@ export default function AdminCollection({ section }) {
       if (duplicate) throw new Error('This email address is already used by another account.')
     }
 
-    updateDb((currentDb) => {
-      const list = currentDb[collection] || []
-      const existing = list.find((row) => Number(row.id) === Number(record.id))
-      let nextRecord
-
-      if (existing) {
-        nextRecord = { ...existing, ...record, id: existing.id }
-      } else {
-        nextRecord = {
-          ...record,
-          id: nextId(list),
-          ...(section === 'products' && !record.code ? { code: `BT-${Date.now().toString().slice(-6)}` } : {}),
+    if (backendSections.has(section)) {
+      if (section === 'products') {
+        const payload = productPayload(record, db)
+        if (record.id) await updateAdminProduct({ id: record.id, ...payload })
+        else await createAdminProduct(payload)
+      } else if (section === 'categories') {
+        if (record.id) await updateAdminCategory({ id: record.id, ...taxonomyPayload(record) })
+        else await createAdminCategory(taxonomyPayload(record))
+      } else if (section === 'brands') {
+        if (record.id) await updateAdminBrand({ id: record.id, ...taxonomyPayload(record) })
+        else await createAdminBrand(taxonomyPayload(record))
+      } else if (section === 'banners') {
+        const payload = {
+          title: record.title,
+          imageUrl: record.logo || record.imageUrl,
+          linkUrl: record.link || record.linkUrl || null,
+          active: record.active !== false,
+          sortOrder: Number(record.order) || 0,
         }
-      }
-
-      if (section === 'orders' && existing) {
-        const previous = existing.status
-        if (record.status && record.status !== previous) {
-          nextRecord.history = [
-            ...(existing.history || []),
-            { s: record.status, t: Date.now(), by: currentUser.name },
-          ]
+        if (!payload.imageUrl) throw new Error('A banner image URL is required. Upload media first.')
+        if (record.id) await updateAdminBanner({ id: record.id, ...payload })
+        else await createAdminBanner(payload)
+      } else if (section === 'faqs') {
+        const payload = {
+          question: record.q || record.question,
+          answer: record.a || record.answer,
+          active: record.active !== false,
+          sortOrder: Number(record.order) || 0,
         }
+        if (record.id) await updateAdminFaq({ id: record.id, ...payload })
+        else await createAdminFaq(payload)
+      } else if (section === 'offers') {
+        const payload = {
+          name: record.name,
+          description: record.desc || null,
+          percentOff: Number(record.percent) || null,
+          amountOff: null,
+          startsAt: record.start || new Date().toISOString(),
+          endsAt: record.end || new Date(Date.now() + 86400000).toISOString(),
+          active: record.active !== false,
+          productIds: [],
+          categoryIds: [],
+        }
+        if (record.id) await updateAdminOffer({ id: record.id, ...payload })
+        else await createAdminOffer(payload)
+      } else if (section === 'orders') {
+        const statusMap = {
+          Pending: 'PENDING',
+          Processing: 'PROCESSING',
+          Shipped: 'SHIPPED',
+          Delivered: 'DELIVERED',
+          Cancelled: 'CANCELLED',
+        }
+        const paymentMap = {
+          Unpaid: 'UNPAID',
+          'Awaiting verification': 'AWAITING_VERIFICATION',
+          Paid: 'PAID',
+          Refunded: 'REFUNDED',
+        }
+        if (record.status) {
+          await updateAdminOrderStatus({
+            id: record.id,
+            status: statusMap[record.status] || record.status,
+            note: record.note,
+          })
+        }
+        if (record.payStatus) {
+          await updateAdminPaymentStatus({
+            id: record.id,
+            paymentStatus: paymentMap[record.payStatus] || record.payStatus,
+            note: record.note,
+          })
+        }
+      } else if (section === 'coupons') {
+        const payload = {
+          code: record.code,
+          percentOff: Number(record.percent) || null,
+          amountOff: null,
+          minOrderValue: Number(record.minOrderValue) || 0,
+          maxUses: record.maxUses ? Number(record.maxUses) : null,
+          perUserLimit: record.perUserLimit ? Number(record.perUserLimit) : null,
+          active: record.active !== false,
+        }
+        if (record.id) await updateAdminCoupon({ id: record.id, ...payload })
+        else await createAdminCoupon(payload)
       }
+      await queryClient.invalidateQueries({ queryKey: queryKeys.catalog.snapshot })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.admin.orders })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.admin.summary })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.cms.home })
+      setFormOpen(false)
+      notify(`${singular.charAt(0).toUpperCase()}${singular.slice(1)} saved on the server.`)
+      return
+    }
 
-      let nextList = existing
-        ? list.map((row) => (Number(row.id) === Number(existing.id) ? nextRecord : row))
-        : [...list, nextRecord]
-
-      const patch = { [collection]: nextList }
-
-      if (
-        existing &&
-        nextRecord.name !== existing.name &&
-        ['categories', 'brands', 'tags', 'builder'].includes(section)
-      ) {
-        const key = section === 'builder' ? 'part' : section === 'categories' ? 'cat' : section === 'brands' ? 'brand' : 'tag'
-        patch.products = (currentDb.products || []).map((product) =>
-          product[key] === existing.name ? { ...product, [key]: nextRecord.name } : product,
-        )
-      }
-
-      patch.log = appendLog(
-        currentDb,
-        `${existing ? 'Updated' : 'Added'} ${singular} “${nextRecord.name || nextRecord.title || nextRecord.code || nextRecord.id}”`,
-        currentUser,
-      )
-      return { ...currentDb, ...patch }
-    })
-
-    setFormOpen(false)
-    notify(`${singular.charAt(0).toUpperCase()}${singular.slice(1)} ${record.id ? 'updated' : 'added'}.`)
+    throw new Error(`The ${singular} editor is not connected to a backend endpoint yet.`)
   }
 
-  function removeRecord(row) {
+  async function removeRecord(row) {
     const root = section === 'staff' && Number(row.id) === 1
     const self = section === 'staff' && Number(row.id) === Number(currentUser.id)
     if (root || self) {
@@ -581,34 +728,46 @@ export default function AdminCollection({ section }) {
     const name = row.name || row.title || row.code || row.id
     if (!window.confirm(`Delete ${singular} “${name}”? This cannot be undone.`)) return
 
-    const collection = collectionFor(section)
-    updateDb((currentDb) => ({
-      ...currentDb,
-      [collection]: (currentDb[collection] || []).filter(
-        (item) => Number(item.id) !== Number(row.id),
-      ),
-      log: appendLog(currentDb, `Deleted ${singular} “${name}”`, currentUser),
-    }))
-    notify(`${name} deleted.`)
+    try {
+      if (backendSections.has(section)) {
+      if (section === 'products') await deleteAdminProduct(row.id)
+      else if (section === 'categories') await deleteAdminCategory(row.id)
+      else if (section === 'brands') await deleteAdminBrand(row.id)
+      else if (section === 'banners') await deleteAdminBanner(row.id)
+      else if (section === 'faqs') await deleteAdminFaq(row.id)
+      else if (section === 'offers') await deleteAdminOffer(row.id)
+      else if (section === 'coupons') await deleteAdminCoupon(row.id)
+      else throw new Error(`Deleting ${singular} is not supported by the backend.`)
+      await queryClient.invalidateQueries({ queryKey: queryKeys.catalog.snapshot })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.cms.home })
+        notify(`${name} deleted on the server.`)
+        return
+      }
+      throw new Error(`The ${singular} editor is not connected to a backend endpoint yet.`)
+    } catch (error) {
+      notify(error.apiError?.message || error.message)
+    }
   }
 
-  function toggleActive(row) {
+  async function toggleActive(row) {
     if (section === 'orders') return
-    const collection = collectionFor(section)
-    updateDb((currentDb) => ({
-      ...currentDb,
-      [collection]: (currentDb[collection] || []).map((item) =>
-        Number(item.id) === Number(row.id)
-          ? { ...item, active: item.active === false }
-          : item,
-      ),
-      log: appendLog(
-        currentDb,
-        `${row.active === false ? 'Published' : 'Hid'} ${singular} “${row.name || row.title || row.code || row.id}”`,
-        currentUser,
-      ),
-    }))
-    notify(row.active === false ? 'Published on the storefront.' : 'Hidden from the storefront.')
+    try {
+      if (backendSections.has(section)) {
+      if (section === 'products') await updateAdminProductStatus({ id: row.id, active: row.active === false })
+      else if (section === 'banners') await updateAdminBanner({ id: row.id, active: row.active === false })
+      else if (section === 'faqs') await updateAdminFaq({ id: row.id, active: row.active === false })
+      else if (section === 'categories') await updateAdminCategory({ id: row.id, active: row.active === false })
+      else if (section === 'brands') await updateAdminBrand({ id: row.id, active: row.active === false })
+      else throw new Error(`Publishing ${singular} is not supported by the backend.`)
+      await queryClient.invalidateQueries({ queryKey: queryKeys.catalog.snapshot })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.cms.home })
+        notify(row.active === false ? 'Published on the storefront.' : 'Hidden from the storefront.')
+        return
+      }
+      throw new Error(`The ${singular} editor is not connected to a backend endpoint yet.`)
+    } catch (error) {
+      notify(error.apiError?.message || error.message)
+    }
   }
 
   const canToggle = section !== 'orders' && getFields(section, db).some((field) => field.key === 'active')

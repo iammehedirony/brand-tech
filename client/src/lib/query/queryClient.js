@@ -3,19 +3,24 @@ import {
   QueryCache,
   QueryClient,
 } from '@tanstack/react-query'
+import { getApiErrorMessage } from '../apiError'
 
 function logQueryError(error, query) {
-  console.error('Query failed:', {
-    key: query.queryKey,
-    error: error.apiError || error,
-  })
+  if (import.meta.env.DEV) {
+    console.error('Query failed:', {
+      key: query.queryKey,
+      error: getApiErrorMessage(error),
+    })
+  }
 }
 
 function logMutationError(error, _variables, _context, mutation) {
-  console.error('Mutation failed:', {
-    key: mutation.options.mutationKey,
-    error: error.apiError || error,
-  })
+  if (import.meta.env.DEV) {
+    console.error('Mutation failed:', {
+      key: mutation.options.mutationKey,
+      error: getApiErrorMessage(error),
+    })
+  }
 }
 
 export const queryClient = new QueryClient({
@@ -31,11 +36,11 @@ export const queryClient = new QueryClient({
         }
         return failureCount < 2
       },
-      refetchOnWindowFocus: false,
+      refetchOnWindowFocus: 'always',
+      refetchOnReconnect: true,
     },
     mutations: {
       retry: false,
     },
   },
 })
-

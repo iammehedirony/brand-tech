@@ -1,20 +1,22 @@
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import PagePlaceholder from '../components/ui/PagePlaceholder'
 import ProductExplorer from '../components/catalog/ProductExplorer'
-import { findCategory } from '../data/navigation'
-import { useCatalogQuery } from '../hooks/queries/useCatalogQuery'
-import { getStoreProducts } from '../lib/catalog'
+import { useCategoryQuery } from '../hooks/queries/useCatalogResources'
 
 export default function CategoryPage() {
   const { categorySlug } = useParams()
   const [searchParams] = useSearchParams()
-  const { db } = useCatalogQuery()
-  const category = findCategory(db, categorySlug)
-  const products = getStoreProducts(db)
+  const categoryQuery = useCategoryQuery(categorySlug)
+  const category = categoryQuery.data
+  const products = category?.products || []
   const initialPart = searchParams.get('part') || ''
   const initialBrand = searchParams.get('brand') || ''
 
-  if (!category) {
+  if (categoryQuery.isLoading) {
+    return <div className="bt-empty-state" aria-live="polite">Loading category...</div>
+  }
+
+  if (categoryQuery.error || !category) {
     return (
       <PagePlaceholder
         eyebrow="Catalog"
@@ -44,10 +46,10 @@ export default function CategoryPage() {
       <ProductExplorer
         key={`${category.name}|${initialPart}|${initialBrand}`}
         products={products}
-        db={db}
-        settings={db.settings}
+        db={{ categories: [category], brands: [], settings: {} }}
+        settings={{}}
         title={`All ${category.name} products`}
-        initialCategory={category.name}
+        initialCategory="All"
         initialPart={initialPart}
         initialBrand={initialBrand}
         emptyMessage={`No ${category.name.toLowerCase()} products match the selected filters.`}

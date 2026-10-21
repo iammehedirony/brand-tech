@@ -1,4 +1,8 @@
 import { useCatalogQuery } from '../hooks/queries/useCatalogQuery'
+import {
+  useFaqsQuery,
+  useHomeContentQuery,
+} from '../hooks/queries/useCatalogResources'
 import { getStoreCategories } from '../data/navigation'
 import {
   getFlashProducts,
@@ -15,20 +19,47 @@ import TrustSections from '../components/home/TrustSections'
 import SectionHeading from '../components/ui/SectionHeading'
 
 export default function HomePage() {
-  const { db } = useCatalogQuery()
-  const settings = db.settings
-  const products = getStoreProducts(db)
-  const categories = getStoreCategories(db)
-  const flashProducts = getFlashProducts(db, settings)
-  const banners = db.banners
+  const { db, isLoading, error } = useCatalogQuery()
+  const homeQuery = useHomeContentQuery()
+  const faqsQuery = useFaqsQuery()
+  const cms = homeQuery.data || {}
+  const content = {
+    ...db,
+    ...cms,
+    faqs: faqsQuery.data || db.faqs,
+    settings: { ...db.settings, ...(cms.settings || {}) },
+  }
+  const settings = content.settings || {}
+
+  if (isLoading || homeQuery.isLoading || faqsQuery.isLoading) {
+    return (
+      <section className="bt-empty-state" aria-live="polite">
+        <p>Loading the store...</p>
+      </section>
+    )
+  }
+
+  if (error || homeQuery.error || faqsQuery.error) {
+    return (
+      <section className="bt-empty-state" role="alert">
+        <h1>We could not load the store</h1>
+        <p>{error.apiError?.message || error.message}</p>
+      </section>
+    )
+  }
+
+  const products = getStoreProducts(content)
+  const categories = getStoreCategories(content)
+  const flashProducts = getFlashProducts(content, settings)
+  const banners = (Array.isArray(content.banners) ? content.banners : [])
     .filter((banner) => banner.active !== false)
     .slice()
     .sort((first, second) => Number(first.order) - Number(second.order))
-  const sections = db.sections
+  const sections = (Array.isArray(content.sections) ? content.sections : [])
     .filter((section) => section.active !== false)
     .slice()
     .sort((first, second) => Number(first.order) - Number(second.order))
-  const brands = db.brands
+  const brands = (Array.isArray(content.brands) ? content.brands : [])
     .filter(
       (brand) =>
         brand.show !== false &&
@@ -51,7 +82,7 @@ export default function HomePage() {
 
       {sections.map((section) => {
         const sectionProducts = getSectionProducts(
-          db,
+          content,
           section,
           settings,
           Number(section.count) || 4,
@@ -66,7 +97,7 @@ export default function HomePage() {
                 <ProductCard
                   key={product.id}
                   product={product}
-                  db={db}
+                  db={content}
                   settings={settings}
                 />
               ))}
@@ -77,17 +108,17 @@ export default function HomePage() {
 
       <ProductExplorer
         products={products}
-        db={db}
+        db={content}
         settings={settings}
         title="Featured products"
         eyebrow="Explore the store"
       />
 
       <TrustSections
-        db={db}
+        db={content}
         settings={settings}
         productCount={products.length}
-        brandCount={db.brands.length}
+        brandCount={content.brands.length}
       />
     </div>
   )

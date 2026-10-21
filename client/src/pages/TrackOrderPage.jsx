@@ -4,6 +4,8 @@ import StatusPill from '../components/commerce/StatusPill'
 import Icon from '../components/ui/Icon'
 import { ORDER_STATUS_STEPS } from '../data/commerceConstants'
 import { useCatalogQuery } from '../hooks/queries/useCatalogQuery'
+import { useAuth } from '../hooks/queries/useAuth'
+import { useOrder } from '../hooks/queries/useOrderResources'
 import {
   findOrder,
 } from '../lib/commerce'
@@ -54,6 +56,8 @@ export default function TrackOrderPage() {
   const [searchParams] = useSearchParams()
   const initialId = searchParams.get('order') || ''
   const initialContact = searchParams.get('contact') || ''
+  const { currentUser } = useAuth()
+  const serverOrderQuery = useOrder(initialId, Boolean(currentUser))
   const [orderId, setOrderId] = useState(initialId)
   const [contact, setContact] = useState(initialContact)
   const [result, setResult] = useState(() =>
@@ -61,6 +65,11 @@ export default function TrackOrderPage() {
   )
   const [error, setError] = useState('')
   const currency = db.settings?.currency
+
+  const displayResult = serverOrderQuery.data || result
+  const displayError = serverOrderQuery.error
+    ? serverOrderQuery.error.apiError?.message || serverOrderQuery.error.message
+    : error
 
   function handleSubmit(event) {
     event.preventDefault()
@@ -109,9 +118,9 @@ export default function TrackOrderPage() {
                 required
               />
             </label>
-            {error ? (
+            {displayError ? (
               <p className="bt-form-error" role="alert">
-                {error}
+                {displayError}
               </p>
             ) : null}
             <button type="submit" className="bt-button">
@@ -126,29 +135,29 @@ export default function TrackOrderPage() {
         </section>
 
         <section className="bt-panel">
-          {result ? (
+          {displayResult ? (
             <div className="bt-track-result">
               <div className="bt-order-head">
                 <div>
                   <p className="bt-eyebrow">Order</p>
-                  <h2>#{result.id}</h2>
-                  <small>Placed {result.date}</small>
+                  <h2>#{displayResult.id}</h2>
+                  <small>Placed {displayResult.date}</small>
                 </div>
-                <StatusPill status={result.status} />
+                <StatusPill status={displayResult.status} />
               </div>
 
-              <OrderTimeline order={result} />
+              <OrderTimeline order={displayResult} />
 
               <div className="bt-track-items">
-                {(result.items || []).map((item) => (
-                  <div key={`${result.id}-${item.id}`}>
+                {(displayResult.items || []).map((item) => (
+                  <div key={`${displayResult.id}-${item.id}`}>
                     <span>
                       <b>{item.name}</b>
                       <small>Qty {item.quantity || 1}</small>
                     </span>
                     <b>
                       {formatPrice(
-                        Number(item.price) * (Number(item.quantity) || 1),
+                        Number(item.price || item.unitPrice) * (Number(item.quantity) || 1),
                         currency,
                       )}
                     </b>
@@ -159,44 +168,44 @@ export default function TrackOrderPage() {
               <div className="bt-track-meta">
                 <div>
                   <small>Total</small>
-                  <b>{formatPrice(result.total, currency)}</b>
+                  <b>{formatPrice(displayResult.total, currency)}</b>
                 </div>
                 <div>
                   <small>Payment</small>
                   <b>
-                    {result.pay?.method || 'COD'} ({result.payStatus || 'Unpaid'})
+                    {displayResult.pay?.method || 'COD'} ({displayResult.payStatus || 'Unpaid'})
                   </b>
                 </div>
                 <div>
                   <small>Courier</small>
-                  <b>{result.courier || 'Not assigned yet'}</b>
+                  <b>{displayResult.courier || 'Not assigned yet'}</b>
                 </div>
-                {result.trackNo ? (
+                {displayResult.trackNo ? (
                   <div>
                     <small>Tracking number</small>
-                    <b>{result.trackNo}</b>
+                    <b>{displayResult.trackNo}</b>
                   </div>
                 ) : null}
               </div>
 
-              {result.ship ? (
+              {displayResult.ship ? (
                 <div className="bt-track-address">
                   <h3>Delivery address</h3>
                   <p>
-                    {result.ship.name}
+                    {displayResult.ship.name}
                     <br />
-                    {result.ship.address}
+                    {displayResult.ship.address}
                     <br />
                     {[
-                      result.ship.ward && `Ward ${result.ship.ward}`,
-                      result.ship.upazila,
-                      result.ship.district,
-                      result.ship.division,
+                      displayResult.ship.ward && `Ward ${displayResult.ship.ward}`,
+                      displayResult.ship.upazila,
+                      displayResult.ship.district,
+                      displayResult.ship.division,
                     ]
                       .filter(Boolean)
                       .join(', ')}
                     <br />
-                    {result.ship.phone}
+                    {displayResult.ship.phone}
                   </p>
                 </div>
               ) : null}

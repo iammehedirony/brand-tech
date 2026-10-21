@@ -1,14 +1,14 @@
 # BrandTech client
 
-This client is a UI-only static demo. Catalog, account, order, and admin
-screens read from the read-only fixtures in `src/data/mockData.js`. Cart,
-wishlist, compare, theme, and demo sign-in state exist only for the current
-React session; the app does not use `localStorage`, `sessionStorage`, or a
-browser-side database.
+The client is a React storefront backed by the BrandTech API. Axios services in
+`src/lib/services` are the API boundary, TanStack Query owns server state, and
+Zustand is reserved for transient UI and guest-cart state. Auth access and
+refresh tokens are stored in browser local storage by the auth mutation layer.
 
-`useDb` and `useCommerce` remain the data-access boundaries for the UI. Replace
-their fixture-backed implementations with API calls when the real backend is
-available.
+Phase 1 currently provides session bootstrap, token refresh, protected checkout
+navigation, admin session gating, profile/password mutations, and address CRUD
+queries. Catalog, commerce, checkout pricing, orders, builder, feedback and
+admin CRUD integration continue in the remaining roadmap phases.
 
 ## Development
 

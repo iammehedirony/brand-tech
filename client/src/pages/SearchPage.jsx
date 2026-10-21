@@ -1,15 +1,16 @@
 import { Link, useSearchParams } from 'react-router-dom'
 import ProductExplorer from '../components/catalog/ProductExplorer'
 import Icon from '../components/ui/Icon'
-import { useCatalogQuery } from '../hooks/queries/useCatalogQuery'
-import { getStoreProducts, searchProducts } from '../lib/catalog'
+import { useProductsQuery } from '../hooks/queries/useCatalogResources'
 
 export default function SearchPage() {
-  const [searchParams] = useSearchParams()
-  const { db } = useCatalogQuery()
+  const [searchParams, setSearchParams] = useSearchParams()
   const query = (searchParams.get('q') || '').trim()
-  const products = getStoreProducts(db)
-  const results = query ? searchProducts(products, query) : []
+  const page = Math.max(1, Number(searchParams.get('page')) || 1)
+  const productsQuery = useProductsQuery(
+    query ? { search: query, page, limit: 20 } : { page: 1, limit: 20 },
+  )
+  const results = productsQuery.data?.products || []
 
   return (
     <div className="bt-catalog">
@@ -19,15 +20,26 @@ export default function SearchPage() {
         <b>Search</b>
       </nav>
 
-      {query ? (
+      {productsQuery.isLoading && query ? (
+        <div className="bt-empty-state" aria-live="polite">Searching products...</div>
+      ) : productsQuery.error && query ? (
+        <div className="bt-empty-state" role="alert">Could not load search results.</div>
+      ) : query ? (
         <ProductExplorer
           key={query}
           products={results}
-          db={db}
-          settings={db.settings}
+          db={{ categories: [], settings: {} }}
+          settings={{}}
           title={`Results for "${query}"`}
           eyebrow="Search"
           emptyMessage="Try another spelling, a brand name, a category or a product code."
+          serverMode
+          pagination={productsQuery.data?.meta}
+          onPageChange={(nextPage) => {
+            const next = new URLSearchParams(searchParams)
+            next.set('page', String(nextPage))
+            setSearchParams(next)
+          }}
         />
       ) : (
         <div className="bt-empty-state">

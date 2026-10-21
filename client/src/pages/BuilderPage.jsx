@@ -8,7 +8,12 @@ import PartPicker from '../components/builder/PartPicker'
 import ReadyBuilds from '../components/builder/ReadyBuilds'
 import { useCart } from '../hooks/useCart'
 import { useCatalogQuery } from '../hooks/queries/useCatalogQuery'
-import { getSellingPrice, getStoreProducts } from '../lib/catalog'
+import {
+  useBuilderMutations,
+  useBuilderPartsQuery,
+  useSavedBuildsQuery,
+} from '../hooks/queries/useBuilderResources'
+import { getSellingPrice } from '../lib/catalog'
 import {
   buildItems,
   buildPowerMeter,
@@ -18,7 +23,6 @@ import {
   getSlotProduct,
   getSlotQuantity,
   makeSharePayload,
-  nextBuildId,
   parseSharePayload,
   selectedSlotCount,
 } from '../lib/builder'
@@ -28,17 +32,25 @@ import {
 } from '../lib/builderQuote'
 
 export default function BuilderPage() {
-  const { db, updateDb } = useCatalogQuery()
+  const { db } = useCatalogQuery()
   const { addManyToCart, currentUser } = useCart()
+  const partsQuery = useBuilderPartsQuery()
+  const savedBuildsQuery = useSavedBuildsQuery(Boolean(currentUser))
+  const {
+    validateMutation,
+    estimateMutation,
+    createMutation,
+    deleteMutation,
+  } = useBuilderMutations()
   const { payload } = useParams()
   const navigate = useNavigate()
 
-  const products = useMemo(() => getStoreProducts(db), [db])
+  const products = useMemo(() => partsQuery.data || [], [partsQuery.data])
   const productMap = useMemo(
     () => new Map(products.map((product) => [Number(product.id), product])),
     [products],
   )
-  const slots = useMemo(() => getBuilderSlots(db), [db])
+  const slots = useMemo(() => getBuilderSlots({}), [])
   const shared = useMemo(
     () => parseSharePayload(payload, slots, products),
     [payload, products, slots],
@@ -48,6 +60,8 @@ export default function BuilderPage() {
   const [picker, setPicker] = useState(null)
   const [printOpen, setPrintOpen] = useState(false)
   const [printDate, setPrintDate] = useState('')
+  const [serverValidation, setServerValidation] = useState(null)
+  const [serverEstimate, setServerEstimate] = useState(null)
   const [toast, setToast] = useState(() =>
     Object.keys(shared.selected).length
       ? { message: 'Shared build loaded', id: 0 }
@@ -67,9 +81,18 @@ export default function BuilderPage() {
   }, [toast])
 
   const items = buildItems(selected, quantities, slots, productMap, db.settings)
-  const total = buildTotal(selected, quantities, slots, productMap, db.settings)
+  const total = serverEstimate?.totalEstimatedPrice ?? buildTotal(
+    selected,
+    quantities,
+    slots,
+    productMap,
+    db.settings,
+  )
   const chosen = selectedSlotCount(selected, slots, productMap)
-  const issues = checkBuild(selected, quantities, slots, products)
+  const issues =
+    Object.keys(selected).length && serverValidation
+      ? [...(serverValidation.errors || []), ...(serverValidation.warnings || [])]
+      : checkBuild(selected, quantities, slots, products)
   const power = buildPowerMeter(
     selected,
     quantities,
@@ -77,9 +100,25 @@ export default function BuilderPage() {
     products,
     productMap,
   )
-  const savedBuilds = (db.builds || []).filter(
-    (build) => Number(build.user) === Number(currentUser?.id || 0),
-  )
+  const savedBuilds = savedBuildsQuery.data || []
+
+  useEffect(() => {
+    if (!Object.keys(selected).length) {
+      return undefined
+    }
+
+    const input = { selections: selected, quantities }
+    const timer = window.setTimeout(() => {
+      validateMutation.mutate(input, {
+        onSuccess: setServerValidation,
+      })
+      estimateMutation.mutate(input, {
+        onSuccess: setServerEstimate,
+      })
+    }, 250)
+
+    return () => window.clearTimeout(timer)
+  }, [selected, quantities, estimateMutation, validateMutation])
 
   function scrollToRows() {
     window.setTimeout(() => {
@@ -220,38 +259,36 @@ export default function BuilderPage() {
       return
     }
 
-    const userId = Number(currentUser?.id || 0)
-    const build = {
-      id: nextBuildId(db.builds || []),
-      user: userId,
-      name: `Build ${savedBuilds.length + 1}`,
-      items: { ...selected },
-      qty: { ...quantities },
-      total,
-      date: new Date().toISOString().slice(0, 10),
+    if (!currentUser) {
+      notify('Sign in to save your build')
+      return
     }
 
-    updateDb((current) => ({
-      ...current,
-      builds: [...(current.builds || []), build],
-    }))
-    notify('Build saved')
+    createMutation.mutate(
+      {
+        name: `Build ${savedBuilds.length + 1}`,
+        selections: selected,
+        quantities,
+      },
+      {
+        onSuccess: () => notify('Build saved'),
+        onError: (error) => notify(error.apiError?.message || error.message),
+      },
+    )
   }
 
   function loadSavedBuild(build) {
-    setSelected({ ...(build.items || {}) })
-    setQuantities({ ...(build.qty || {}) })
+    setSelected({ ...(build.selections || {}) })
+    setQuantities({ ...(build.quantities || {}) })
     scrollToRows()
     notify('Build loaded')
   }
 
   function deleteSavedBuild(build) {
-    updateDb((current) => ({
-      ...current,
-      builds: (current.builds || []).filter(
-        (item) => Number(item.id) !== Number(build.id),
-      ),
-    }))
+    deleteMutation.mutate(build.id, {
+      onSuccess: () => notify('Build deleted'),
+      onError: (error) => notify(error.apiError?.message || error.message),
+    })
   }
 
   async function shareBuild() {
@@ -330,6 +367,14 @@ export default function BuilderPage() {
   }
 
   const pickerSlot = picker === null ? null : slots[picker]
+
+  if (partsQuery.isLoading) {
+    return <div className="bt-empty-state" aria-live="polite">Loading builder parts...</div>
+  }
+
+  if (partsQuery.error) {
+    return <div className="bt-empty-state" role="alert">Could not load builder parts.</div>
+  }
 
   if (printOpen) {
     return (

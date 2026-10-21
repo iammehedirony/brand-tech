@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import StatusPill from '../components/commerce/StatusPill'
 import Icon from '../components/ui/Icon'
 import { BD_LOCATIONS } from '../data/bdLocations'
 import { useCart } from '../hooks/useCart'
+import { useAuth } from '../hooks/queries/useAuth'
 import { useCatalogQuery } from '../hooks/queries/useCatalogQuery'
-import { getUserOrders } from '../lib/commerce'
+import { useUser } from '../hooks/queries/useUser'
+import { useCheckoutMutations, useOrders } from '../hooks/queries/useOrderResources'
 import { formatPrice } from '../lib/format'
 
 function safeRedirect(value) {
@@ -169,6 +171,9 @@ function AccountAuth({ redirect }) {
 
 function OrderList({ orders, onReorder }) {
   const { db } = useCatalogQuery()
+  const { cancelMutation } = useCheckoutMutations()
+  const [expandedId, setExpandedId] = useState(null)
+  const [cancelError, setCancelError] = useState('')
 
   if (!orders.length) {
     return (
@@ -224,12 +229,53 @@ function OrderList({ orders, onReorder }) {
               <button
                 type="button"
                 className="bt-button is-light is-small"
+                onClick={() => setExpandedId(expandedId === order.id ? null : order.id)}
+              >
+                {expandedId === order.id ? 'Hide details' : 'Details'}
+              </button>
+              <button
+                type="button"
+                className="bt-button is-light is-small"
                 onClick={() => onReorder(order)}
               >
                 Reorder
               </button>
             </div>
           </div>
+          {expandedId === order.id ? (
+            <div className="bt-order-details">
+              <div className="bt-summary-items">
+                {(order.items || []).map((item) => (
+                  <div className="bt-summary-item" key={`${order.id}-detail-${item.id}`}>
+                    <span><b>{item.name}</b><small>Qty {item.quantity}</small></span>
+                    <b>{formatPrice(item.lineTotal || item.price * item.quantity, db.settings?.currency)}</b>
+                  </div>
+                ))}
+              </div>
+              <div className="bt-confirmation-totals">
+                <span>Subtotal <b>{formatPrice(order.subtotal, db.settings?.currency)}</b></span>
+                <span>Discount <b>-{formatPrice(order.discount, db.settings?.currency)}</b></span>
+                <span>Delivery <b>{formatPrice(order.deliveryFee, db.settings?.currency)}</b></span>
+                <strong>Total <b>{formatPrice(order.total, db.settings?.currency)}</b></strong>
+              </div>
+              {['Pending', 'Processing'].includes(order.status) ? (
+                <button
+                  type="button"
+                  className="bt-button is-danger is-small"
+                  disabled={cancelMutation.isPending}
+                  onClick={() => {
+                    setCancelError('')
+                    cancelMutation.mutate(order.id, {
+                      onError: (requestError) => setCancelError(requestError.apiError?.message || requestError.message),
+                    })
+                  }}
+                >
+                  {cancelMutation.isPending ? 'Cancelling...' : 'Cancel order'}
+                </button>
+              ) : null}
+              {cancelError ? <p className="bt-form-error" role="alert">{cancelError}</p> : null}
+            </div>
+          ) : null}
         </article>
       ))}
     </div>
@@ -238,6 +284,7 @@ function OrderList({ orders, onReorder }) {
 
 function AccountDashboard({ user }) {
   const { db } = useCatalogQuery()
+  const { addresses } = useUser()
   const {
     signOut,
     wishlistCount,
@@ -271,7 +318,8 @@ function AccountDashboard({ user }) {
     upazila: '',
     ward: '',
   })
-  const orders = useMemo(() => getUserOrders(db, user), [db, user])
+  const ordersQuery = useOrders(Boolean(user))
+  const orders = ordersQuery.data || []
   const spent = orders
     .filter((order) => order.status !== 'Cancelled')
     .reduce((total, order) => total + (Number(order.total) || 0), 0)
@@ -289,7 +337,7 @@ function AccountDashboard({ user }) {
   const tabs = [
     ['overview', 'Overview'],
     ['orders', `Orders (${orders.length})`],
-    ['addresses', `Addresses (${user.addrs?.length || 0})`],
+    ['addresses', `Addresses (${addresses.length})`],
     ['profile', 'Profile'],
   ]
 
@@ -303,7 +351,7 @@ function AccountDashboard({ user }) {
     if (added) navigate('/cart')
   }
 
-  function saveProfile(event) {
+  async function saveProfile(event) {
     event.preventDefault()
     setProfileError('')
     setProfileMessage('')
@@ -314,7 +362,7 @@ function AccountDashboard({ user }) {
     }
 
     try {
-      updateProfile({
+      await updateProfile({
         name: profile.name.trim(),
         phone: profile.phone.trim(),
       })
@@ -357,7 +405,7 @@ function AccountDashboard({ user }) {
     }))
   }
 
-  function saveAddress(event) {
+  async function saveAddress(event) {
     event.preventDefault()
     setAddressError('')
 
@@ -372,22 +420,26 @@ function AccountDashboard({ user }) {
       return
     }
 
-    addAddress({
-      ...address,
-      label: address.label.trim(),
-      phone: address.phone.trim(),
-      address: address.address.trim(),
-      ward: address.ward.trim(),
-    })
-    setAddress({
-      label: 'Home',
-      phone: user.phone || '',
-      address: '',
-      division: '',
-      district: '',
-      upazila: '',
-      ward: '',
-    })
+    try {
+      await addAddress({
+        ...address,
+        label: address.label.trim(),
+        phone: address.phone.trim(),
+        address: address.address.trim(),
+        ward: address.ward.trim(),
+      })
+      setAddress({
+        label: 'Home',
+        phone: user.phone || '',
+        address: '',
+        division: '',
+        district: '',
+        upazila: '',
+        ward: '',
+      })
+    } catch (error) {
+      setAddressError(error.message)
+    }
   }
 
   return (
@@ -479,21 +531,21 @@ function AccountDashboard({ user }) {
                   Manage
                 </button>
               </div>
-              {user.addrs?.length ? (
+              {addresses.length ? (
                 <address className="bt-address-card">
-                  <b>{user.addrs[0].label}</b>
-                  <span>{user.addrs[0].address}</span>
+                  <b>{addresses[0].label}</b>
+                  <span>{addresses[0].address}</span>
                   <span>
                     {[
-                      user.addrs[0].upazila,
-                      user.addrs[0].district,
-                      user.addrs[0].division,
+                      addresses[0].upazila,
+                      addresses[0].district,
+                      addresses[0].division,
                     ]
                       .filter(Boolean)
                       .join(', ')}
                   </span>
-                  {user.addrs[0].phone ? (
-                    <span>{user.addrs[0].phone}</span>
+                  {addresses[0].phone ? (
+                    <span>{addresses[0].phone}</span>
                   ) : null}
                 </address>
               ) : (
@@ -517,9 +569,9 @@ function AccountDashboard({ user }) {
             <div className="bt-panel-heading">
               <h2>Saved addresses</h2>
             </div>
-            {user.addrs?.length ? (
+            {addresses.length ? (
               <div className="bt-address-grid">
-                {user.addrs.map((item) => (
+                {addresses.map((item) => (
                   <div className="bt-address-card" key={item.id}>
                     <b>{item.label}</b>
                     <span>{item.address}</span>
@@ -784,7 +836,7 @@ function AccountDashboard({ user }) {
 }
 
 export default function AccountPage() {
-  const { currentUser } = useCart()
+  const { currentUser, isLoading } = useAuth()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const redirect = safeRedirect(searchParams.get('redirect'))
@@ -794,6 +846,14 @@ export default function AccountPage() {
       navigate(redirect, { replace: true })
     }
   }, [currentUser, navigate, redirect])
+
+  if (isLoading) {
+    return (
+      <section className="bt-empty-state" aria-live="polite">
+        <p>Checking your session...</p>
+      </section>
+    )
+  }
 
   if (!currentUser) {
     return <AccountAuth redirect={redirect} />
