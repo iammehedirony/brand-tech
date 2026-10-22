@@ -35,8 +35,9 @@ async function hydrateCommerce(queryClient) {
 export function clearSession(queryClient) {
   window.localStorage.removeItem(accessTokenKey)
   window.localStorage.removeItem(refreshTokenKey)
-  queryClient.removeQueries({ queryKey: queryKeys.auth.currentUser })
-  queryClient.removeQueries({ queryKey: ['user'] })
+  queryClient.setQueryData(queryKeys.auth.currentUser, null)
+  queryClient.setQueryData(queryKeys.user.profile, null)
+  queryClient.removeQueries({ queryKey: queryKeys.user.addresses })
   queryClient.removeQueries({ queryKey: ['commerce'] })
   queryClient.removeQueries({ queryKey: ['orders'] })
 }

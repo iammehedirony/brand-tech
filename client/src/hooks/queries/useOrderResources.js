@@ -33,7 +33,10 @@ export function useCheckoutMutations() {
     previewMutation: useMutation({ mutationFn: previewCheckout }),
     orderMutation: useMutation({
       mutationFn: createOrder,
-      onSuccess: refreshOrders,
+      onSuccess: () => {
+        refreshOrders()
+        queryClient.invalidateQueries({ queryKey: queryKeys.commerce.cart })
+      },
     }),
     cancelMutation: useMutation({
       mutationFn: cancelOrder,

@@ -65,7 +65,7 @@ function serializeBrand(brand) {
 
 async function loadCategoryState() {
   const categories = await prisma.category.findMany({
-    select: { id: true, parentId: true, slug: true, active: true },
+    select: { id: true, parentId: true, slug: true, name: true, active: true },
   })
   return { categories, visible: visibleCategoryIds(categories) }
 }
@@ -98,6 +98,7 @@ async function productWhere(query, includeInactive = false, state = null) {
     where.brand = { slug: query.brand, active: true }
   }
   if (query.part) where.part = query.part
+  if (query.stockOnly) where.stock = { gt: 0 }
   if (query.minPrice !== undefined || query.maxPrice !== undefined) {
     where.price = {}
     if (query.minPrice !== undefined) where.price.gte = query.minPrice
@@ -122,12 +123,60 @@ function orderBy(sort) {
   }[sort] || { createdAt: 'desc' }
 }
 
+async function loadProductFacets(filters, state) {
+  const facetWhere = await productWhere(
+    { ...filters, category: undefined },
+    false,
+    state,
+  )
+  const matching = await prisma.product.findMany({
+    where: facetWhere,
+    select: { categoryLinks: { select: { categoryId: true } } },
+  })
+  const counts = categorySubtreeProductCounts(
+    state.categories,
+    matching.map((product) => ({
+      active: true,
+      categoryIds: product.categoryLinks.map(({ categoryId }) => categoryId),
+    })),
+  )
+  const categoryCounts = {}
+  for (const category of state.categories) {
+    if (!category.active || !state.visible.has(category.id)) continue
+    categoryCounts[category.name] = counts.get(category.id) || 0
+  }
+  return { total: matching.length, categoryCounts }
+}
+
 export const listProducts = catchAsync(async (request, response) => {
   const { page, limit, sort, ...filters } =
     request.validatedQuery || request.query
   const skip = (page - 1) * limit
   const state = await loadCategoryState()
   const where = await productWhere(filters, false, state)
+  const facets = await loadProductFacets(filters, state)
+  if (sort === 'discount') {
+    const matching = await prisma.product.findMany({
+      where,
+      select: productSelect,
+      orderBy: { createdAt: 'desc' },
+    })
+    const discountRatio = (product) => {
+      const price = Number(product.price) || 0
+      const compareAtPrice = Number(product.compareAtPrice) || 0
+      if (compareAtPrice <= price || compareAtPrice <= 0) return 0
+      return (compareAtPrice - price) / compareAtPrice
+    }
+    const sortedProducts = matching
+      .map(serializeProduct)
+      .sort((first, second) => discountRatio(second) - discountRatio(first))
+    return sendSuccess(
+      response,
+      { products: sortedProducts.slice(skip, skip + limit), facets },
+      200,
+      getPaginationMeta({ page, limit, total: sortedProducts.length }),
+    )
+  }
   const products = await prisma.product.findMany({
     where,
     select: productSelect,
@@ -138,7 +187,7 @@ export const listProducts = catchAsync(async (request, response) => {
   const total = await prisma.product.count({ where })
   return sendSuccess(
     response,
-    { products: products.map(serializeProduct) },
+    { products: products.map(serializeProduct), facets },
     200,
     getPaginationMeta({ page, limit, total }),
   )

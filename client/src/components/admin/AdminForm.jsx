@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   cleanRecord,
   defaultsFor,
@@ -338,17 +338,79 @@ export default function AdminForm({
         : field,
     )
   }, [section, db, record, subcategory])
-  const componentCategoryIds = new Set(
-    (db.categories || [])
-      .filter(
-        (category) =>
-          category &&
-          typeof category === 'object' &&
-          category.parentId !== null &&
-          category.parentId !== undefined,
-      )
-      .map((category) => Number(category.id)),
+  const categoryRows = useMemo(
+    () =>
+      (db.categories || []).filter(
+        (category) => category && typeof category === 'object',
+      ),
+    [db.categories],
   )
+  const brandRows = useMemo(
+    () => (db.brands || []).filter((brand) => brand && typeof brand === 'object'),
+    [db.brands],
+  )
+
+  const componentIdsFor = useCallback(
+    (categoryIds) => {
+      const categoryById = new Map(
+        categoryRows.map((category) => [Number(category.id), category]),
+      )
+      const parentIds = new Set()
+      for (const value of Array.isArray(categoryIds) ? categoryIds : []) {
+        const id = Number(value)
+        const category = categoryById.get(id)
+        if (!category) continue
+        if (category.parentId === null || category.parentId === undefined) {
+          parentIds.add(id)
+        } else {
+          parentIds.add(Number(category.parentId))
+        }
+      }
+      return new Set(
+        categoryRows
+          .filter(
+            (category) =>
+              category.parentId !== null &&
+              category.parentId !== undefined &&
+              parentIds.has(Number(category.parentId)),
+          )
+          .map((category) => Number(category.id)),
+      )
+    },
+    [categoryRows],
+  )
+
+  const brandNamesFor = useCallback(
+    (categoryIds) => {
+      const selectedIds = new Set(
+        (Array.isArray(categoryIds) ? categoryIds : []).map(Number),
+      )
+      const categoryById = new Map(
+        categoryRows.map((category) => [Number(category.id), category]),
+      )
+      const names = new Set()
+      for (const id of selectedIds) {
+        const category = categoryById.get(id)
+        for (const brand of Array.isArray(category?.brands) ? category.brands : []) {
+          if (brand && typeof brand === 'object' && brand.name) {
+            names.add(brand.name)
+          }
+        }
+      }
+      for (const brand of brandRows) {
+        const categories = Array.isArray(brand.categories) ? brand.categories : []
+        const connected = categories.some((category) =>
+          selectedIds.has(
+            Number(typeof category === 'object' ? category.id : category),
+          ),
+        )
+        if (connected) names.add(brand.name)
+      }
+      return names
+    },
+    [categoryRows, brandRows],
+  )
+
   const [values, setValues] = useState(() => {
     const base = defaultsFor(section, db)
     const next = { ...base, ...(record || {}) }
@@ -361,10 +423,12 @@ export default function AdminForm({
       next.categoryIds = Array.isArray(record?.categoryIds)
         ? [...record.categoryIds]
         : (record?.categories || []).map((category) => category.id)
+      const initialCategoryIds = next.categoryIds.map(Number)
+      const initialComponents = componentIdsFor(initialCategoryIds)
       const currentPrimary = Number(record?.primaryCategoryId)
-      next.primaryCategoryId = componentCategoryIds.has(currentPrimary)
+      next.primaryCategoryId = initialComponents.has(currentPrimary)
         ? currentPrimary
-        : next.categoryIds.map(Number).find((id) => componentCategoryIds.has(id)) || ''
+        : initialCategoryIds.find((id) => initialComponents.has(id)) || ''
       if (
         next.primaryCategoryId &&
         !next.categoryIds.map(Number).includes(Number(next.primaryCategoryId))
@@ -411,13 +475,16 @@ export default function AdminForm({
       }
       if (section === 'products' && key === 'categoryIds') {
         const categoryIds = Array.isArray(value) ? value.map(Number) : []
+        const allowedComponents = componentIdsFor(categoryIds)
         const currentPrimary = Number(current.primaryCategoryId)
         const primaryCategoryId =
           categoryIds.includes(currentPrimary) &&
-          (!componentCategoryIds.size || componentCategoryIds.has(currentPrimary))
+          allowedComponents.has(currentPrimary)
             ? currentPrimary
-            : categoryIds.find((id) => componentCategoryIds.has(id)) || ''
-        return { ...current, categoryIds, primaryCategoryId }
+            : categoryIds.find((id) => allowedComponents.has(id)) || ''
+        const allowedBrands = brandNamesFor(categoryIds)
+        const brand = allowedBrands.has(current.brand) ? current.brand : ''
+        return { ...current, categoryIds, primaryCategoryId, brand }
       }
       return { ...current, [key]: value }
     })
@@ -453,8 +520,66 @@ export default function AdminForm({
     }
   }
 
-  const mainFields = fields.filter((field) => !field.advanced)
-  const advancedFields = fields.filter((field) => field.advanced)
+  const renderedFields = useMemo(() => {
+    if (section !== 'products') return fields
+
+    const categoryIds = Array.isArray(values.categoryIds)
+      ? values.categoryIds.map(Number)
+      : []
+    const allowedComponents = componentIdsFor(categoryIds)
+    const allowedBrands = brandNamesFor(categoryIds)
+    const categoryById = new Map(
+      categoryRows.map((category) => [Number(category.id), category]),
+    )
+    const componentOptions = categoryRows
+      .filter((category) => allowedComponents.has(Number(category.id)))
+      .map((category) => {
+        const parent = categoryById.get(Number(category.parentId))
+        return {
+          value: category.id,
+          label: parent?.name ? `${parent.name} / ${category.name}` : category.name,
+        }
+      })
+    const brandOptions = brandRows
+      .filter((brand) => allowedBrands.has(brand.name))
+      .map((brand) => ({ value: brand.name, label: brand.name }))
+
+    return fields.map((field) => {
+      if (field.key === 'primaryCategoryId') {
+        return {
+          ...field,
+          options: [
+            {
+              value: '',
+              label: categoryIds.length
+                ? 'Select a subcategory'
+                : 'Select a category first',
+              disabled: true,
+            },
+            ...componentOptions,
+          ],
+        }
+      }
+      if (field.key === 'brand') {
+        return {
+          ...field,
+          options: [
+            {
+              value: '',
+              label: categoryIds.length
+                ? 'Select a brand'
+                : 'Select a category first',
+            },
+            ...brandOptions,
+          ],
+        }
+      }
+      return field
+    })
+  }, [fields, values.categoryIds, section, categoryRows, brandRows, componentIdsFor, brandNamesFor])
+
+  const mainFields = renderedFields.filter((field) => !field.advanced)
+  const advancedFields = renderedFields.filter((field) => field.advanced)
 
   function renderField(field) {
     const value = values[field.key]

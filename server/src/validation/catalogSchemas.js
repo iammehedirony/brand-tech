@@ -96,8 +96,11 @@ export const productQuerySchema = z.object({
   part: productPart.optional(),
   minPrice: z.coerce.number().nonnegative().optional(),
   maxPrice: z.coerce.number().nonnegative().optional(),
+  stockOnly: formBoolean.optional(),
   search: z.string().trim().min(1).optional(),
-  sort: z.enum(['newest', 'price_asc', 'price_desc', 'name_asc']).default('newest'),
+  sort: z
+    .enum(['newest', 'price_asc', 'price_desc', 'name_asc', 'discount'])
+    .default('newest'),
   page: z.coerce.number().int().positive().default(1),
   limit: z.coerce.number().int().positive().max(100).default(20),
 }).refine(

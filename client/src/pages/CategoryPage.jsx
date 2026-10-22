@@ -3,17 +3,28 @@ import Icon from '../components/ui/Icon'
 import PagePlaceholder from '../components/ui/PagePlaceholder'
 import ProductExplorer from '../components/catalog/ProductExplorer'
 import { useCategoryQuery } from '../hooks/queries/useCatalogResources'
+import { useCatalogQuery } from '../hooks/queries/useCatalogQuery'
 import { categoryPath } from '../data/navigation'
 import { partOptionsForSubcategories } from '../data/productTaxonomy'
 
 export default function CategoryPage() {
   const { categorySlug } = useParams()
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const { db: catalogDb } = useCatalogQuery()
   const categoryQuery = useCategoryQuery(categorySlug)
   const category = categoryQuery.data
   const products = category?.products || []
   const initialPart = searchParams.get('part') || ''
   const initialBrand = searchParams.get('brand') || ''
+
+  function syncCategoryParams(filters) {
+    const next = new URLSearchParams(searchParams)
+    if (filters.brand) next.set('brand', filters.brand)
+    else next.delete('brand')
+    if (filters.part) next.set('part', filters.part)
+    else next.delete('part')
+    setSearchParams(next, { replace: true })
+  }
 
   if (categoryQuery.isLoading) {
     return <div className="bt-empty-state" aria-live="polite">Loading category...</div>
@@ -83,15 +94,20 @@ export default function CategoryPage() {
       ) : null}
 
       <ProductExplorer
-        key={`${category.name}|${initialPart}|${initialBrand}`}
         products={products}
-        db={{ categories: [category], brands: [], settings: {} }}
-        settings={{}}
+        db={{
+          categories: [category],
+          brands: catalogDb.brands,
+          settings: catalogDb.settings,
+        }}
+        settings={catalogDb.settings}
         title={`All ${category.name} products`}
         initialCategory="All"
         initialPart={initialPart}
         initialBrand={initialBrand}
+        syncKey={`${initialPart}|${initialBrand}`}
         partOptions={partOptionsForSubcategories(category.children, products)}
+        onFiltersChange={syncCategoryParams}
         emptyMessage={`No ${category.name.toLowerCase()} products match the selected filters.`}
       />
     </div>

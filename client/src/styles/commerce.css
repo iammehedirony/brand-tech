@@ -791,6 +791,16 @@
   color: var(--bt-muted);
 }
 
+.bt-bkash-note {
+  margin-top: 12px;
+}
+
+.bt-bkash-number {
+  color: var(--bt-text);
+  font-size: 14px;
+  letter-spacing: 0.02em;
+}
+
 .bt-feedback-form {
   display: grid;
   gap: 10px;

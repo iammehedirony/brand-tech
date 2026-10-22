@@ -61,6 +61,7 @@ export async function fetchProducts(params = {}) {
   const response = await api.get('/products', { params })
   return {
     products: normalizeProducts(response.data.data?.products),
+    facets: response.data.data?.facets || null,
     meta: response.data.meta || {},
   }
 }

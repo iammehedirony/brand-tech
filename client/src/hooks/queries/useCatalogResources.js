@@ -8,11 +8,12 @@ import {
 } from '../../lib/services/catalogService'
 import { queryKeys } from '../../lib/query/queryKeys'
 
-export function useProductsQuery(filters = {}) {
+export function useProductsQuery(filters = {}, options = {}) {
   return useQuery({
     queryKey: queryKeys.products.list(filters),
     queryFn: () => fetchProducts(filters),
     placeholderData: (previous) => previous,
+    ...options,
   })
 }
 

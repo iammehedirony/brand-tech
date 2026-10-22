@@ -146,11 +146,12 @@ export async function createOrder(userId, input, options = {}) {
       })
     }
 
-    if (!input.items) {
-      await transaction.cartItem.deleteMany({
-        where: { cart: { userId } },
-      })
-    }
+    await transaction.cartItem.deleteMany({
+      where: {
+        cart: { userId },
+        productId: { in: items.map((item) => item.productId) },
+      },
+    })
     return { order, created: true }
   })
 }

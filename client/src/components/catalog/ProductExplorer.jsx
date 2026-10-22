@@ -28,7 +28,14 @@ export default function ProductExplorer({
   initialCategory = 'All',
   initialBrand = '',
   initialPart = '',
+  initialStockOnly = false,
+  initialMin = '',
+  initialMax = '',
+  initialSort = '',
   partOptions = [],
+  categoryCounts: providedCategoryCounts = null,
+  syncKey = '',
+  onFiltersChange,
   showCategoryChips = true,
   rootCategoriesOnly = false,
   emptyMessage = 'Try a different category or clear the filters.',
@@ -40,13 +47,21 @@ export default function ProductExplorer({
   const [category, setCategory] = useState(initialCategory)
   const [brand, setBrand] = useState(initialBrand)
   const [part, setPart] = useState(initialPart)
-  const [stockOnly, setStockOnly] = useState(false)
-  const [min, setMin] = useState('')
-  const [max, setMax] = useState('')
-  const [sort, setSort] = useState('')
+  const [stockOnly, setStockOnly] = useState(Boolean(initialStockOnly))
+  const [min, setMin] = useState(initialMin)
+  const [max, setMax] = useState(initialMax)
+  const [sort, setSort] = useState(initialSort)
   const [page, setPage] = useState(1)
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const [syncedUrlKey, setSyncedUrlKey] = useState(syncKey)
   const resultsRef = useRef(null)
+
+  if (syncKey !== syncedUrlKey) {
+    setSyncedUrlKey(syncKey)
+    setBrand(initialBrand)
+    setPart(initialPart)
+    setPage(1)
+  }
 
   const rootCategories = useMemo(() => {
     const roots = categories.filter(isRootCategory)
@@ -93,11 +108,37 @@ export default function ProductExplorer({
     return { categoryAliases: aliases, rootNameByCategoryName: rootNames }
   }, [categories, rootCategoriesOnly])
 
+  const countSource = useMemo(
+    () =>
+      serverMode
+        ? products
+        : filterProducts(products, {
+            brand,
+            part,
+            stockOnly,
+            min,
+            max,
+            categoryAliases,
+          }),
+    [products, serverMode, brand, part, stockOnly, min, max, categoryAliases],
+  )
+
   const categoryCounts = useMemo(() => {
-    const counts = { All: 0 }
+    if (serverMode && providedCategoryCounts) {
+      const counts = {
+        All:
+          Number(providedCategoryCounts.All ?? pagination?.total) || 0,
+      }
+      for (const item of chipCategories) {
+        counts[item.name] = Number(providedCategoryCounts[item.name]) || 0
+      }
+      return counts
+    }
+
+    const counts = { All: countSource.length }
     for (const item of chipCategories) counts[item.name] = 0
 
-    for (const product of products) {
+    for (const product of countSource) {
       const names = productCategoryNames(product)
       if (rootNameByCategoryName) {
         const matchedRoots = new Set()
@@ -109,19 +150,57 @@ export default function ProductExplorer({
       } else {
         for (const name of names) counts[name] = (counts[name] || 0) + 1
       }
-      counts.All += 1
     }
 
     return counts
-  }, [products, chipCategories, rootNameByCategoryName])
+  }, [
+    serverMode,
+    providedCategoryCounts,
+    pagination,
+    countSource,
+    chipCategories,
+    rootNameByCategoryName,
+  ])
 
-  const brands = useMemo(
-    () =>
-      [...new Set(products.map((product) => product.brand).filter(Boolean))].sort(
-        (first, second) => first.localeCompare(second),
-      ),
-    [products],
-  )
+  const brandOptions = useMemo(() => {
+    const names = serverMode
+      ? [
+          ...new Set(
+            (Array.isArray(db?.brands) ? db.brands : [])
+              .map((item) => item?.name)
+              .filter(Boolean)
+              .concat(brand ? [brand] : []),
+          ),
+        ]
+      : [
+          ...new Set(
+            filterProducts(products, {
+              category,
+              part,
+              stockOnly,
+              min,
+              max,
+              categoryAliases,
+            })
+              .map((product) => product.brand)
+              .filter(Boolean)
+              .concat(brand ? [brand] : []),
+          ),
+        ]
+
+    return names.sort((first, second) => first.localeCompare(second))
+  }, [
+    serverMode,
+    db,
+    brand,
+    products,
+    category,
+    part,
+    stockOnly,
+    min,
+    max,
+    categoryAliases,
+  ])
 
   const filtered = useMemo(
     () =>
@@ -154,13 +233,29 @@ export default function ProductExplorer({
     ? sorted
     : sorted.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
 
+  function emitFilters(overrides = {}) {
+    if (!onFiltersChange) return
+    onFiltersChange({
+      category,
+      brand,
+      part,
+      stockOnly,
+      min,
+      max,
+      sort,
+      ...overrides,
+    })
+  }
+
   function selectCategory(nextCategory) {
     setCategory(nextCategory)
     setPage(1)
+    emitFilters({ category: nextCategory })
   }
 
   function resetFilters() {
-    setCategory(showCategoryChips ? 'All' : initialCategory)
+    const nextCategory = showCategoryChips ? 'All' : initialCategory
+    setCategory(nextCategory)
     setBrand('')
     setPart('')
     setStockOnly(false)
@@ -169,6 +264,15 @@ export default function ProductExplorer({
     setSort('')
     setPage(1)
     setFiltersOpen(false)
+    emitFilters({
+      category: nextCategory,
+      brand: '',
+      part: '',
+      stockOnly: false,
+      min: '',
+      max: '',
+      sort: '',
+    })
   }
 
   function changePage(nextPage) {
@@ -230,7 +334,7 @@ export default function ProductExplorer({
         <div className="bt-filter-mobile-head">
           <b>Filters</b>
           <button type="button" onClick={() => setFiltersOpen(false)}>
-            Show results ({sorted.length})
+            Show results ({serverMode ? Number(pagination?.total) || 0 : sorted.length})
           </button>
         </div>
 
@@ -239,8 +343,10 @@ export default function ProductExplorer({
           min="0"
           value={min}
           onChange={(event) => {
-            setMin(event.target.value)
+            const value = event.target.value
+            setMin(value)
             setPage(1)
+            emitFilters({ min: value })
           }}
           placeholder="Min price"
           aria-label="Minimum price"
@@ -251,8 +357,10 @@ export default function ProductExplorer({
           min="0"
           value={max}
           onChange={(event) => {
-            setMax(event.target.value)
+            const value = event.target.value
+            setMax(value)
             setPage(1)
+            emitFilters({ max: value })
           }}
           placeholder="Max price"
           aria-label="Maximum price"
@@ -262,8 +370,10 @@ export default function ProductExplorer({
           <select
             value={part}
             onChange={(event) => {
-              setPart(event.target.value)
+              const value = event.target.value
+              setPart(value)
               setPage(1)
+              emitFilters({ part: value })
             }}
             aria-label="Filter by component type"
             className="bt-field"
@@ -278,14 +388,16 @@ export default function ProductExplorer({
         <select
           value={brand}
           onChange={(event) => {
-            setBrand(event.target.value)
+            const value = event.target.value
+            setBrand(value)
             setPage(1)
+            emitFilters({ brand: value })
           }}
           aria-label="Filter by brand"
           className="bt-field"
         >
           <option value="">All brands</option>
-          {brands.map((name) => (
+          {brandOptions.map((name) => (
             <option key={name} value={name}>
               {name}
             </option>
@@ -296,8 +408,10 @@ export default function ProductExplorer({
             type="checkbox"
             checked={stockOnly}
             onChange={(event) => {
-              setStockOnly(event.target.checked)
+              const value = event.target.checked
+              setStockOnly(value)
               setPage(1)
+              emitFilters({ stockOnly: value })
             }}
           />
           In stock only
@@ -305,8 +419,10 @@ export default function ProductExplorer({
         <select
           value={sort}
           onChange={(event) => {
-            setSort(event.target.value)
+            const value = event.target.value
+            setSort(value)
             setPage(1)
+            emitFilters({ sort: value })
           }}
           aria-label="Sort products"
           className="bt-field"

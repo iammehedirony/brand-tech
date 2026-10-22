@@ -10,7 +10,7 @@ export default function CartPage() {
   const { db } = useCatalogQuery()
   const {
     cartLines,
-    cartCount,
+    cartItemCount,
     subtotal,
     updateCartQuantity,
     removeFromCart,
@@ -42,7 +42,7 @@ export default function CartPage() {
         <p className="bt-eyebrow">Shopping cart</p>
         <h1>Your cart</h1>
         <p>
-          {cartCount} item{cartCount === 1 ? '' : 's'} ready for checkout.
+          {cartItemCount} item{cartItemCount === 1 ? '' : 's'} ready for checkout.
         </p>
       </div>
 
@@ -129,7 +129,7 @@ export default function CartPage() {
           <h2>Order summary</h2>
           <div className="bt-summary-row">
             <span>
-              Subtotal ({cartCount} item{cartCount === 1 ? '' : 's'})
+              Subtotal ({cartItemCount} item{cartItemCount === 1 ? '' : 's'})
             </span>
             <b>{formatPrice(subtotal, currency)}</b>
           </div>

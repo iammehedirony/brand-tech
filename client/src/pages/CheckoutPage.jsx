@@ -39,6 +39,7 @@ export default function CheckoutPage() {
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
   const [serverPricing, setServerPricing] = useState(null)
+  const [bkashNumber, setBkashNumber] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [previewError, setPreviewError] = useState('')
   const initializedFor = useRef(null)
@@ -81,17 +82,22 @@ export default function CheckoutPage() {
     : { sub: subtotal, delivery: 0, total: subtotal, free: true, deliveryKnown: true }
 
   useEffect(() => {
-    if (!currentUser || !savedId || !cartLines.length) return
+    if (!currentUser || !cartLines.length) return
     let active = true
-    previewMutation.mutateAsync({
+    const payload = {
       items: cartLines.map((line) => ({
         productId: Number(line.id || line.productId),
         quantity: Number(line.quantity),
       })),
-      shipping: { addressId: Number(savedId) },
-    }).then((result) => {
+    }
+    if (savedId) payload.shipping = { addressId: Number(savedId) }
+    previewMutation.mutateAsync(payload).then((result) => {
       if (active) {
+        const bkash = (result.paymentMethods || []).find(
+          (method) => String(method.id).toUpperCase() === 'BKASH',
+        )
         setServerPricing(result.pricing)
+        setBkashNumber(bkash?.accountNumber || '')
         setPreviewError('')
       }
     }).catch((previewRequestError) => {
@@ -433,15 +439,37 @@ export default function CheckoutPage() {
             </div>
 
             {payMethod === 'bKash' ? (
-              <label className="bt-label">
-                bKash TrxID
-                <input
-                  className="bt-input"
-                  value={trx}
-                  onChange={(event) => setTrx(event.target.value)}
-                  placeholder="Enter the transaction ID"
-                />
-              </label>
+              <>
+                <div className="bt-checkout-alert bt-bkash-note" role="note">
+                  <b>Send money to our bKash number</b>
+                  {bkashNumber ? (
+                    <span>
+                      Send{' '}
+                      <b className="bt-bkash-number">{formatPrice(totals.total, currency)}</b>{' '}
+                      to{' '}
+                      <b className="bt-bkash-number">{bkashNumber}</b> using the
+                      Send Money option, then enter the TrxID below.
+                    </span>
+                  ) : (
+                    <span>
+                      Our bKash number is not available right now. Please
+                      contact support before sending the payment.
+                    </span>
+                  )}
+                  <small>
+                    Use the Send Money option and enter the exact order total.
+                  </small>
+                </div>
+                <label className="bt-label">
+                  bKash TrxID
+                  <input
+                    className="bt-input"
+                    value={trx}
+                    onChange={(event) => setTrx(event.target.value)}
+                    placeholder="Enter the transaction ID"
+                  />
+                </label>
+              </>
             ) : null}
 
             <label className="bt-label">

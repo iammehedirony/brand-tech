@@ -30,7 +30,7 @@ export default function Header() {
   const phoneHref = `tel:${phone.replace(/[^\d+]/g, '')}`
 
   return (
-    <header className="border-b border-white/[0.08] bg-[rgba(10,10,13,0.7)] backdrop-blur-[20px] backdrop-saturate-150">
+    <header className="relative z-[60] border-b border-white/[0.08] bg-[rgba(10,10,13,0.7)] backdrop-blur-[20px] backdrop-saturate-150">
       <div className="bt-shell flex flex-wrap items-center gap-2.5 py-2 min-[641px]:flex-nowrap md:gap-5 md:py-3.5">
         <BrandLockup />
 

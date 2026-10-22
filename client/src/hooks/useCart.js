@@ -51,9 +51,10 @@ export function useCart() {
     [guestCart.items, productMap],
   )
   const cartLines = currentUser ? cartQuery.data?.items || [] : guestCartLines
-  const cartCount = currentUser
+  const cartItemCount = currentUser
     ? Number(cartQuery.data?.itemCount) || 0
-    : cartLines.reduce((total, line) => total + line.quantity, 0)
+    : cartLines.reduce((total, line) => total + (Number(line.quantity) || 0), 0)
+  const cartCount = cartLines.length
   const subtotal = currentUser
     ? Number(cartQuery.data?.subtotal) || 0
     : cartLines.reduce((total, line) => total + line.lineTotal, 0)
@@ -167,6 +168,7 @@ export function useCart() {
     cart: guestCart,
     cartLines,
     cartCount,
+    cartItemCount,
     subtotal,
     wishlist,
     wishlistProducts,
