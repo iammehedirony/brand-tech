@@ -1,26 +1,52 @@
-version: '3.8'
-
 services:
+  db:
+    image: postgres:16-alpine
+    container_name: brandtech-db
+    restart: always
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-brandtech}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-brandtech_change_me}
+    volumes:
+      - brandtech-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - brandtech-network
+
   server:
     build: ./server
     container_name: brandtech-server
     restart: always
     env_file:
       - ./server/.env
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-brandtech_change_me}@db:5432/${POSTGRES_DB:-brandtech}?schema=public
+      CLIENT_ORIGIN: https://brandtech.duckdns.org
+      CLIENT_ORIGINS: https://brandtech.duckdns.org,http://localhost:5173
+      TRUST_PROXY: "true"
+      SECURE_COOKIES: "true"
+    depends_on:
+      db:
+        condition: service_healthy
     networks:
       - brandtech-network
 
   client:
-      build:
-        context: ./client
-        args:
-          - VITE_API_URL=${VITE_API_URL}
-      container_name: brandtech-client
-      restart: always
-      depends_on:
-        - server
-      networks:
-        - brandtech-network
+    build:
+      context: ./client
+      args:
+        VITE_API_URL: ${VITE_API_URL:-/api/v1}
+    container_name: brandtech-client
+    restart: always
+    depends_on:
+      - server
+    networks:
+      - brandtech-network
 
   nginx:
     image: nginx:alpine
@@ -41,3 +67,6 @@ services:
 networks:
   brandtech-network:
     driver: bridge
+
+volumes:
+  brandtech-db-data:

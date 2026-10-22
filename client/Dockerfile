@@ -1,26 +1,22 @@
-# Base image
-FROM node:20-alpine
+# Build the React app
+FROM node:20-alpine AS build
 
-# Working directory
 WORKDIR /app
 
-# Copy package files
 COPY package*.json ./
-
-# Install dependencies
 RUN npm ci
 
-# Copy source code
 COPY . .
 
-ARG VITE_API_URL
+ARG VITE_API_URL=/api/v1
 ENV VITE_API_URL=$VITE_API_URL
 
-# Build the frontend app
 RUN npm run build
 
-# Expose port
-EXPOSE 5173
+# Serve the production build with nginx
+FROM nginx:alpine
 
-# Start the application
-CMD ["npm", "start"]
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/dist /usr/share/nginx/html
+
+EXPOSE 80

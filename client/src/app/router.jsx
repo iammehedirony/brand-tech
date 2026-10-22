@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import AdminRoute from '../components/auth/AdminRoute'
 import ProtectedRoute from '../components/auth/ProtectedRoute'
 import StorefrontLayout from '../components/layout/StorefrontLayout'
 
@@ -16,7 +17,10 @@ const HomePage = lazy(() => import('../pages/HomePage'))
 const NotFoundPage = lazy(() => import('../pages/NotFoundPage'))
 const OrderConfirmationPage = lazy(() => import('../pages/OrderConfirmationPage'))
 const ProductPage = lazy(() => import('../pages/ProductPage'))
+const ReturnPolicyPage = lazy(() => import('../pages/ReturnPolicyPage'))
 const SearchPage = lazy(() => import('../pages/SearchPage'))
+const ShowroomsPage = lazy(() => import('../pages/ShowroomsPage'))
+const WarrantyPolicyPage = lazy(() => import('../pages/WarrantyPolicyPage'))
 const WishlistPage = lazy(() => import('../pages/WishlistPage'))
 
 export default function AppRouter() {
@@ -24,7 +28,14 @@ export default function AppRouter() {
     <BrowserRouter>
       <Suspense fallback={<div className="bt-route-loading" role="status">Loading page...</div>}>
         <Routes>
-        <Route path="/admin" element={<AdminShell />}>
+        <Route
+          path="/admin"
+          element={
+            <AdminRoute>
+              <AdminShell />
+            </AdminRoute>
+          }
+        >
           <Route index element={<AdminDashboard />} />
           <Route path="dashboard" element={<AdminDashboard />} />
           <Route path=":section" element={<AdminSection />} />
@@ -37,6 +48,9 @@ export default function AppRouter() {
           <Route path="categories" element={<CategoriesPage />} />
           <Route path="c/:categorySlug" element={<CategoryPage />} />
           <Route path="search" element={<SearchPage />} />
+          <Route path="return-policy" element={<ReturnPolicyPage />} />
+          <Route path="warranty-policy" element={<WarrantyPolicyPage />} />
+          <Route path="showrooms" element={<ShowroomsPage />} />
           <Route path="cart" element={<CartPage />} />
           <Route path="wishlist" element={<WishlistPage />} />
           <Route
