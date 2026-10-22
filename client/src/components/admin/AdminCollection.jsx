@@ -78,7 +78,29 @@ function taxonomyFormData(record, section, files = {}) {
   formData.append('name', record.name || '')
   formData.append('slug', record.slug || slugify(record.name))
   formData.append('active', String(record.active !== false))
+  if (section === 'categories') {
+    formData.append('description', record.description || '')
+    formData.append('sortOrder', String(Number(record.sortOrder) || 0))
+    formData.append(
+      'parentId',
+      record.parentId === '' || record.parentId === null || record.parentId === undefined
+        ? ''
+        : String(record.parentId),
+    )
+    formData.append(
+      'brandIds',
+      JSON.stringify(
+        (Array.isArray(record.brandIds) ? record.brandIds : []).map(Number),
+      ),
+    )
+  }
   if (section === 'brands') {
+    formData.append(
+      'categoryIds',
+      JSON.stringify(
+        (Array.isArray(record.categoryIds) ? record.categoryIds : []).map(Number),
+      ),
+    )
     if (files.logo) formData.append('image', files.logo)
     else if (record.id && !record.logo) formData.append('removeImage', 'true')
   }
@@ -270,11 +292,24 @@ function columnsFor(section, db, settings) {
 
   if (section === 'categories') {
     return [
-      { label: 'Category', render: (row) => <span className="main">{row.name}</span> },
+      {
+        label: 'Category',
+        render: (row) => (
+          <>
+            <span className="main">{row.name}</span>
+            <span className="sub">{row.parent?.name || 'Top level'}</span>
+          </>
+        ),
+      },
       {
         label: 'Products',
-        render: (row) => (db.products || []).filter((product) => product.cat === row.name).length,
+        render: (row) =>
+          row._count?.products ??
+          (db.products || []).filter((product) => product.cat === row.name).length,
       },
+      { label: 'Subcategories', render: (row) => row._count?.children ?? 0 },
+      { label: 'Brands', render: (row) => row._count?.brands ?? 0 },
+      { label: 'Status', render: (row) => activeBadge(row.active) },
     ]
   }
 
@@ -288,6 +323,13 @@ function columnsFor(section, db, settings) {
             <span className="main">{row.name}</span>
           </span>
         ),
+      },
+      {
+        label: 'Categories',
+        render: (row) =>
+          (row.categories || []).length
+            ? (row.categories || []).map((category) => category.name).join(', ')
+            : '-',
       },
       {
         label: 'Products',
@@ -342,6 +384,7 @@ export default function AdminCollection({ section }) {
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState(null)
   const [formOpen, setFormOpen] = useState(false)
+  const [subcategoryForm, setSubcategoryForm] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [deleting, setDeleting] = useState(false)
 
@@ -358,12 +401,25 @@ export default function AdminCollection({ section }) {
 
   function openNew() {
     setEditing(null)
+    setSubcategoryForm(false)
+    setFormOpen(true)
+  }
+
+  function openNewSubcategory() {
+    setEditing(null)
+    setSubcategoryForm(true)
     setFormOpen(true)
   }
 
   function openEdit(row) {
     setEditing(row)
+    setSubcategoryForm(false)
     setFormOpen(true)
+  }
+
+  function closeForm() {
+    setFormOpen(false)
+    setSubcategoryForm(false)
   }
 
   async function saveRecord(record, files = {}) {
@@ -433,7 +489,7 @@ export default function AdminCollection({ section }) {
       await queryClient.invalidateQueries({ queryKey: queryKeys.catalog.snapshot })
       await queryClient.invalidateQueries({ queryKey: queryKeys.admin.products })
       await queryClient.invalidateQueries({ queryKey: queryKeys.admin.orders })
-      setFormOpen(false)
+      closeForm()
       notify(`${singular.charAt(0).toUpperCase()}${singular.slice(1)} saved on the server.`)
       return
     }
@@ -512,10 +568,18 @@ export default function AdminCollection({ section }) {
             />
           </label>
           {NO_ADD.has(section) ? null : (
-            <button className="bt-adm-btn" type="button" onClick={openNew}>
-              <Icon name="plus" size={14} />
-              Add {singular}
-            </button>
+            <>
+              <button className="bt-adm-btn" type="button" onClick={openNew}>
+                <Icon name="plus" size={14} />
+                Add {singular}
+              </button>
+              {section === 'categories' ? (
+                <button className="bt-adm-btn lt" type="button" onClick={openNewSubcategory}>
+                  <Icon name="plus" size={14} />
+                  Add subcategory
+                </button>
+              ) : null}
+            </>
           )}
         </div>
       </div>
@@ -578,9 +642,16 @@ export default function AdminCollection({ section }) {
           section={section}
           record={editing}
           db={viewDb}
-          onClose={() => setFormOpen(false)}
+          onClose={closeForm}
           onSave={saveRecord}
-          title={`${editing ? 'Edit' : 'Add'} ${singular}`}
+          subcategory={subcategoryForm}
+          title={
+            editing
+              ? `Edit ${singular}`
+              : subcategoryForm
+                ? 'Add subcategory'
+                : `Add ${singular}`
+          }
         />
       ) : null}
 

@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { authenticate, requireRole } from '../middlewares/authMiddleware.js'
 import {
+  parseMultipart,
   uploadProductImages,
   uploadSingleImage,
 } from '../middlewares/uploadMiddleware.js'
@@ -39,11 +40,13 @@ router.patch('/products/:id/status', validateRequest({ params: productIdSchema, 
 
 router.post(
   '/categories',
+  parseMultipart,
   validateRequest({ body: taxonomyCreateSchema }),
   controller.categoryAdmin.create,
 )
 router.patch(
   '/categories/:id',
+  parseMultipart,
   validateRequest({ params: productIdSchema }),
   validateRequest({ body: taxonomyUpdateSchema }),
   controller.categoryAdmin.update,

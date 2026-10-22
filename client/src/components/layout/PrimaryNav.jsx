@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink } from 'react-router-dom'
-import { categoryPath, getStoreCategories } from '../../data/navigation'
+import { categoryPath, categoryTree, getStoreCategories } from '../../data/navigation'
 import { useCatalogQuery } from '../../hooks/queries/useCatalogQuery'
 import { getStoreProducts } from '../../lib/catalog'
 import MegaMenu from './MegaMenu'
@@ -14,7 +14,7 @@ export default function PrimaryNav() {
   const closeTimer = useRef(null)
   const [megaCategory, setMegaCategory] = useState(null)
   const [megaLeft, setMegaLeft] = useState(8)
-  const categories = getStoreCategories(db)
+  const categories = categoryTree(getStoreCategories(db))
   const products = getStoreProducts(db)
 
   useEffect(() => () => clearTimeout(closeTimer.current), [])
@@ -79,7 +79,7 @@ export default function PrimaryNav() {
           return (
             <NavLink
               key={category.id || category.name}
-              to={categoryPath(category.name)}
+              to={categoryPath(category)}
               aria-haspopup="true"
               aria-expanded={isOpen}
               aria-controls={isOpen ? 'primary-mega-menu' : undefined}

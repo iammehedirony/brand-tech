@@ -249,13 +249,54 @@ function ImagesField({ value, onChange }) {
   )
 }
 
-export default function AdminForm({ section, record, db, onClose, onSave, title }) {
-  const fields = useMemo(() => getFields(section, db), [section, db])
+export default function AdminForm({
+  section,
+  record,
+  db,
+  onClose,
+  onSave,
+  title,
+  subcategory = false,
+}) {
+  const fields = useMemo(() => {
+    const base = getFields(section, db, record)
+    if (section !== 'categories') return base
+
+    const creating = !record?.id
+    return base
+      .filter((field) => !(creating && !subcategory && field.key === 'parentId'))
+      .map((field) =>
+        field.key === 'parentId' && creating && subcategory
+          ? {
+              ...field,
+              required: true,
+              requiredMessage: 'Choose the parent category for this subcategory.',
+              hint: 'This subcategory will appear under the selected parent.',
+              options: [
+                {
+                  value: '',
+                  label: 'Select a parent category',
+                  disabled: true,
+                },
+                ...(field.options || []).filter((option) => option.value !== ''),
+              ],
+            }
+          : field,
+      )
+  }, [section, db, record, subcategory])
   const [values, setValues] = useState(() => {
     const base = defaultsFor(section, db)
     const next = { ...base, ...(record || {}) }
+    if (section === 'categories') {
+      next.brandIds = Array.isArray(record?.brandIds)
+        ? record.brandIds
+        : (record?.brands || []).map((brand) => brand.id)
+    }
     if (section === 'brands') {
       next.logo = record?.logo || record?.imageUrl || ''
+      next.categoryIds = Array.isArray(record?.categoryIds)
+        ? record.categoryIds
+        : (record?.categories || []).map((category) => category.id)
     }
     if (section === 'banners') {
       next.logo = record?.logo || record?.image || ''
@@ -358,6 +399,46 @@ export default function AdminForm({ section, record, db, onClose, onSave, title 
       )
     }
 
+    if (field.type === 'multiselect') {
+      const options = field.options || []
+      const selected = Array.isArray(value) ? value.map(Number) : []
+
+      return (
+        <div className={`bt-adm-field${field.wide ? ' wide' : ''}`} key={field.key}>
+          <span>{field.label}</span>
+          <div className="bt-adm-check-list">
+            {options.map((option) => {
+              const item =
+                typeof option === 'object'
+                  ? option
+                  : { value: option, label: option }
+              const checked = selected.includes(Number(item.value))
+              return (
+                <label className="bt-adm-check" key={`${field.key}-${item.value}`}>
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() =>
+                      update(
+                        field.key,
+                        checked
+                          ? selected.filter(
+                              (current) => current !== Number(item.value),
+                            )
+                          : [...selected, Number(item.value)],
+                      )
+                    }
+                  />
+                  {item.label}
+                </label>
+              )
+            })}
+          </div>
+          {field.hint ? <small>{field.hint}</small> : null}
+        </div>
+      )
+    }
+
     if (field.type === 'specifications') {
       return (
         <div className={`bt-adm-field${field.wide ? ' wide' : ''}`} key={field.key}>
@@ -405,7 +486,11 @@ export default function AdminForm({ section, record, db, onClose, onSave, title 
                   ? option
                   : { value: option, label: option || 'None' }
               return (
-                <option key={`${field.key}-${item.value}`} value={item.value}>
+                <option
+                  key={`${field.key}-${item.value}`}
+                  value={item.value}
+                  disabled={item.disabled}
+                >
                   {item.label}
                 </option>
               )

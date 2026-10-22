@@ -26,3 +26,4 @@ const upload = multer({
 
 export const uploadSingleImage = upload.single('image')
 export const uploadProductImages = upload.array('images', 10)
+export const parseMultipart = upload.none()

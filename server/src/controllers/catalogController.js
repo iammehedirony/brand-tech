@@ -122,7 +122,16 @@ export const searchProducts = listProducts
 export const listCategories = catchAsync(async (_request, response) => {
   const categories = await prisma.category.findMany({
     where: { active: true },
-    orderBy: { createdAt: 'asc' },
+    include: {
+      parent: { select: { id: true, name: true, slug: true } },
+      brands: {
+        where: { active: true },
+        select: { id: true, name: true, slug: true },
+        orderBy: { name: 'asc' },
+      },
+      _count: { select: { products: true, brands: true, children: true } },
+    },
+    orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
   })
   return sendSuccess(response, { categories })
 })
@@ -130,7 +139,20 @@ export const listCategories = catchAsync(async (_request, response) => {
 export const getCategory = catchAsync(async (request, response) => {
   const category = await prisma.category.findFirst({
     where: { slug: request.params.slug, active: true },
-    include: { products: { where: { active: true }, select: productSelect } },
+    include: {
+      parent: { select: { id: true, name: true, slug: true } },
+      children: {
+        where: { active: true },
+        include: { _count: { select: { products: true, brands: true } } },
+        orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      },
+      brands: {
+        where: { active: true },
+        include: { _count: { select: { products: true } } },
+        orderBy: { name: 'asc' },
+      },
+      products: { where: { active: true }, select: productSelect },
+    },
   })
   if (!category) throw new AppError('Category not found.', 404)
   return sendSuccess(response, {
@@ -144,6 +166,13 @@ export const getCategory = catchAsync(async (request, response) => {
 export const listBrands = catchAsync(async (_request, response) => {
   const brands = await prisma.brand.findMany({
     where: { active: true },
+    include: {
+      categories: {
+        where: { active: true },
+        select: { id: true, name: true, slug: true },
+        orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      },
+    },
     orderBy: { name: 'asc' },
   })
   return sendSuccess(response, { brands: brands.map(serializeBrand) })
@@ -152,7 +181,14 @@ export const listBrands = catchAsync(async (_request, response) => {
 export const getBrand = catchAsync(async (request, response) => {
   const brand = await prisma.brand.findFirst({
     where: { slug: request.params.slug, active: true },
-    include: { products: { where: { active: true }, select: productSelect } },
+    include: {
+      categories: {
+        where: { active: true },
+        select: { id: true, name: true, slug: true },
+        orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      },
+      products: { where: { active: true }, select: productSelect },
+    },
   })
   if (!brand) throw new AppError('Brand not found.', 404)
   return sendSuccess(response, {

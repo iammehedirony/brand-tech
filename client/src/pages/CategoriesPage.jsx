@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import Icon from '../components/ui/Icon'
-import { categoryPath } from '../data/navigation'
+import { categoryPath, categoryTree } from '../data/navigation'
 import { useCategoriesQuery, useProductsQuery } from '../hooks/queries/useCatalogResources'
 
 export default function CategoriesPage() {
@@ -13,6 +13,11 @@ export default function CategoriesPage() {
     if (name) result[name] = (result[name] || 0) + 1
     return result
   }, {})
+  const tree = categoryTree(categories)
+
+  function productCount(category) {
+    return category._count?.products ?? counts[category.name] ?? 0
+  }
 
   if (categoriesQuery.isLoading || productsQuery.isLoading) {
     return <div className="bt-empty-state" aria-live="polite">Loading categories...</div>
@@ -33,27 +38,48 @@ export default function CategoriesPage() {
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        {categories.map((category) => (
-          <Link
+        {tree.map((category) => (
+          <div
             key={category.id || category.name}
-            to={categoryPath(category.slug || category.name)}
-            className="bt-glass group flex min-w-0 items-center gap-3 rounded-[18px] p-4 transition duration-200 hover:-translate-y-0.5 hover:border-primary/50"
+            className="bt-glass group min-w-0 rounded-[18px] p-4 transition duration-200 hover:border-primary/50"
           >
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary">
-              <Icon name="grid" size={23} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <b className="block truncate text-sm font-semibold">{category.name}</b>
-              <small className="text-xs text-muted">
-                {counts[category.name] || 0} products
-              </small>
-            </span>
-            <Icon
-              name="chevron-right"
-              size={17}
-              className="shrink-0 text-muted transition-colors group-hover:text-primary"
-            />
-          </Link>
+            <Link
+              to={categoryPath(category)}
+              className="flex min-w-0 items-center gap-3"
+            >
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary">
+                <Icon name="grid" size={23} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <b className="block truncate text-sm font-semibold">{category.name}</b>
+                <small className="text-xs text-muted">
+                  {productCount(category)} products
+                </small>
+              </span>
+              <Icon
+                name="chevron-right"
+                size={17}
+                className="shrink-0 text-muted transition-colors group-hover:text-primary"
+              />
+            </Link>
+
+            {category.children?.length ? (
+              <div className="mt-3 flex flex-wrap gap-1.5 border-t border-white/[0.08] pt-3">
+                {category.children.map((child) => (
+                  <Link
+                    key={child.id}
+                    to={categoryPath(child)}
+                    className="rounded bg-white/[0.06] px-2 py-1 text-[11px] text-muted transition-colors hover:bg-primary/15 hover:text-primary"
+                  >
+                    {child.name}
+                    <span className="ml-1 opacity-60">
+                      {productCount(child)}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            ) : null}
+          </div>
         ))}
       </div>
     </section>

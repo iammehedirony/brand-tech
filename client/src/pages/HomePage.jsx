@@ -29,7 +29,7 @@ export default function HomePage() {
   )
 
   return (
-    <div className="bt-catalog">
+    <div className="bt-catalog bt-home">
       <HeroCarousel banners={banners} isLoading={isLoading} error={error} />
       <PerksStrip />
 

@@ -19,12 +19,24 @@ export default function MegaMenu({ category, products, left, onMouseEnter, onNav
     if (product.brand) brands.set(product.brand, (brands.get(product.brand) || 0) + 1)
   }
 
-  const subcategories = subcategoriesForCategory(category)
+  const children = Array.isArray(category.children) ? category.children : []
+  const subcategories = children.length
+    ? children.map((child) => ({
+        label: child.name,
+        value: String(child.id),
+        to: categoryPath(child),
+        count: child._count?.products ?? 0,
+      }))
+    : subcategoriesForCategory(category)
   const navigationItems = subcategories.length
     ? subcategories
     : [{ label: `All ${category.name}`, value: '' }]
 
+  const linkedBrands = new Set(
+    (category.brands || []).map((brand) => brand.name),
+  )
   const topBrands = [...brands.entries()]
+    .filter(([brand]) => !linkedBrands.size || linkedBrands.has(brand))
     .sort((first, second) => second[1] - first[1])
     .slice(0, 6)
 
@@ -43,12 +55,19 @@ export default function MegaMenu({ category, products, left, onMouseEnter, onNav
             <Link
               key={item.value || 'all'}
               className="bt-mega-link"
-              to={categoryLink(category, item.value ? { part: item.value } : {})}
+              to={
+                item.to ||
+                categoryLink(category, item.value ? { part: item.value } : {})
+              }
               onClick={onNavigate}
             >
               {item.label}{' '}
               <small>
-                {item.value ? partCounts.get(item.value) || 0 : categoryProducts.length}
+                {item.to
+                  ? item.count
+                  : item.value
+                    ? partCounts.get(item.value) || 0
+                    : categoryProducts.length}
               </small>
             </Link>
           ))}

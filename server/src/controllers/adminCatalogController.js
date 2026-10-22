@@ -219,16 +219,71 @@ async function uploadTaxonomyImage(file, folder) {
   }
 }
 
+async function assertCategoryParent(categoryId, parentId) {
+  if (parentId === undefined || parentId === null) return
+
+  if (categoryId && Number(parentId) === Number(categoryId)) {
+    throw new AppError('A category cannot be its own parent.', 400)
+  }
+
+  let current = await prisma.category.findUnique({
+    where: { id: parentId },
+    select: { id: true, parentId: true },
+  })
+  if (!current) throw new AppError('Parent category not found.', 400)
+
+  let depth = 0
+  while (current) {
+    if (categoryId && Number(current.id) === Number(categoryId)) {
+      throw new AppError(
+        'A category cannot be nested inside one of its own subcategories.',
+        400,
+      )
+    }
+    if (!current.parentId || depth > 50) break
+    current = await prisma.category.findUnique({
+      where: { id: current.parentId },
+      select: { id: true, parentId: true },
+    })
+    depth += 1
+  }
+}
+
+function taxonomyData(model, body, relations, mode) {
+  const data = { ...body }
+  const operation = mode === 'create' ? 'connect' : 'set'
+
+  if (model === 'brand' && relations.categoryIds !== undefined) {
+    data.categories = {
+      [operation]: relations.categoryIds.map((id) => ({ id })),
+    }
+  }
+
+  if (model === 'category' && relations.brandIds !== undefined) {
+    data.brands = {
+      [operation]: relations.brandIds.map((id) => ({ id })),
+    }
+  }
+
+  return data
+}
+
 function taxonomyController(model, singular, { withImage = false } = {}) {
   return {
     create: catchAsync(async (request, response) => {
+      const { categoryIds, brandIds, ...body } = request.body
+      if (model === 'category') await assertCategoryParent(null, body.parentId)
+
       let uploaded
       try {
         if (withImage && request.file) {
           uploaded = await uploadTaxonomyImage(request.file, brandFolder())
         }
         const record = await prisma[model].create({
-          data: { ...request.body, ...uploaded },
+          data: {
+            ...taxonomyData(model, body, { categoryIds, brandIds }, 'create'),
+            ...uploaded,
+          },
         })
         return sendSuccess(response, { [singular]: record }, 201)
       } catch (error) {
@@ -242,7 +297,10 @@ function taxonomyController(model, singular, { withImage = false } = {}) {
       })
       if (!current) throw new AppError(`${singular} not found.`, 404)
 
-      const { removeImage, ...body } = request.body
+      const { removeImage, categoryIds, brandIds, ...body } = request.body
+      if (model === 'category' && body.parentId !== undefined) {
+        await assertCategoryParent(request.params.id, body.parentId)
+      }
       const shouldRemoveImage = withImage && removeImage === true && !request.file
       let uploaded
       try {
@@ -255,7 +313,7 @@ function taxonomyController(model, singular, { withImage = false } = {}) {
         const record = await prisma[model].update({
           where: { id: request.params.id },
           data: {
-            ...body,
+            ...taxonomyData(model, body, { categoryIds, brandIds }, 'update'),
             ...uploaded,
             ...(shouldRemoveImage ? { imageUrl: null, imagePublicId: null } : {}),
           },
@@ -270,12 +328,25 @@ function taxonomyController(model, singular, { withImage = false } = {}) {
     remove: catchAsync(async (request, response) => {
       const record = await prisma[model].findUnique({
         where: { id: request.params.id },
-        include: { _count: { select: { products: true } } },
+        include: {
+          _count: {
+            select:
+              model === 'category'
+                ? { products: true, children: true }
+                : { products: true },
+          },
+        },
       })
       if (!record) throw new AppError(`${singular} not found.`, 404)
       if (record._count.products > 0) {
         throw new AppError(
           `This ${singular} is used by products. Deactivate it instead.`,
+          409,
+        )
+      }
+      if (model === 'category' && record._count.children > 0) {
+        throw new AppError(
+          'This category has subcategories. Move or delete them first.',
           409,
         )
       }

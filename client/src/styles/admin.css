@@ -987,6 +987,12 @@
   accent-color: var(--adm-orange);
 }
 
+.bt-adm-check-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+}
+
 .bt-adm-advanced {
   margin-top: 16px;
   border-top: 1px dashed #e0e1e6;

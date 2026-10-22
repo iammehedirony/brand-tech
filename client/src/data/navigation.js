@@ -7,8 +7,43 @@ export function slugify(value) {
     .replace(/^-+|-+$/g, '')
 }
 
-export function categoryPath(name) {
-  return `/c/${slugify(name)}`
+export function categoryPath(value) {
+  if (value && typeof value === 'object') {
+    return `/c/${value.slug || slugify(value.name)}`
+  }
+  return `/c/${slugify(value)}`
+}
+
+export function isRootCategory(category) {
+  return category?.parentId === null || category?.parentId === undefined
+}
+
+export function sortCategories(categories) {
+  return (categories || []).slice().sort((first, second) => {
+    const orderDifference =
+      (Number(first.sortOrder) || 0) - (Number(second.sortOrder) || 0)
+    if (orderDifference) return orderDifference
+    return String(first.name || '').localeCompare(String(second.name || ''))
+  })
+}
+
+export function categoriesByParent(categories, parentId = null) {
+  return sortCategories(categories).filter(
+    (category) => (category.parentId ?? null) === parentId,
+  )
+}
+
+export function categoryTree(categories) {
+  const roots = categoriesByParent(categories, null)
+
+  function attach(category) {
+    return {
+      ...category,
+      children: categoriesByParent(categories, category.id).map(attach),
+    }
+  }
+
+  return roots.map(attach)
 }
 
 export function getStoreCategories(db) {
@@ -34,7 +69,7 @@ export function getStoreCategories(db) {
         .filter(Boolean)
     : []
 
-  return categories
+  return sortCategories(categories)
 }
 
 export function findCategory(db, slug) {

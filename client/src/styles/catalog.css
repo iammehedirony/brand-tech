@@ -312,9 +312,28 @@
 
 .bt-category-grid {
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
   gap: 10px;
   margin-bottom: 8px;
+}
+
+.bt-category-grid-sub {
+  margin-bottom: 18px;
+}
+
+.bt-category-brands {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.bt-category-brands > span {
+  margin-right: 4px;
+  color: var(--bt-muted);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .bt-category-tile {
@@ -1723,4 +1742,33 @@ html[data-theme='light'] .bt-button.is-light {
   .bt-mega {
     animation: none;
   }
+}
+
+.bt-home .bt-perks,
+.bt-home .bt-category-tile,
+.bt-home .bt-brand-pill,
+.bt-home .bt-chip,
+.bt-home .bt-filter-trigger,
+.bt-home .bt-filter-bar,
+.bt-home .bt-filter-mobile-head button,
+.bt-home .bt-field,
+.bt-home .bt-product-card,
+.bt-home .bt-product-visual,
+.bt-home .bt-card-badge,
+.bt-home .bt-card-discount,
+.bt-home .bt-card-wish,
+.bt-home .bt-card-action,
+.bt-home .bt-pagination button,
+.bt-home .bt-stats .bt-stat,
+.bt-home .bt-why-card,
+.bt-home .bt-empty-state,
+.bt-home .bt-empty-state > span,
+.bt-home .bt-hero-dots,
+.bt-home .bt-hero-dots button,
+.bt-home .bt-hero-state-icon,
+.bt-home .bt-hero-state .bt-button,
+.bt-home .bt-button,
+.bt-home .bt-perk > svg,
+.bt-home .bt-filter-dot {
+  border-radius: 0;
 }

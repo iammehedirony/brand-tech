@@ -59,11 +59,41 @@ export function sortRows(rows, section) {
   }
 
   return source.sort((first, second) => {
-    const firstOrder = first.order === undefined ? number(first.id) : number(first.order)
-    const secondOrder = second.order === undefined ? number(second.id) : number(second.order)
+    const firstOrder =
+      first.sortOrder === undefined
+        ? first.order === undefined
+          ? number(first.id)
+          : number(first.order)
+        : number(first.sortOrder)
+    const secondOrder =
+      second.sortOrder === undefined
+        ? second.order === undefined
+          ? number(second.id)
+          : number(second.order)
+        : number(second.sortOrder)
     if (firstOrder !== secondOrder) return firstOrder - secondOrder
     return number(first.id) - number(second.id)
   })
+}
+
+function categoryDescendantIds(categories, categoryId) {
+  const blocked = new Set([Number(categoryId)])
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const category of categories) {
+      if (
+        category.parentId !== null &&
+        category.parentId !== undefined &&
+        blocked.has(Number(category.parentId)) &&
+        !blocked.has(Number(category.id))
+      ) {
+        blocked.add(Number(category.id))
+        changed = true
+      }
+    }
+  }
+  return blocked
 }
 
 export function optionNames(rows, key = 'name') {
@@ -80,7 +110,13 @@ function baseFields() {
   ]
 }
 
-export function getFields(section, db) {
+export function getFields(section, db, record = null) {
+  const categoryRows = (db.categories || []).filter(
+    (category) => typeof category === 'object' && category,
+  )
+  const brandRows = (db.brands || []).filter(
+    (brand) => typeof brand === 'object' && brand,
+  )
   const categories = optionNames(db.categories)
   const brands = optionNames(db.brands)
   const tags = optionNames(db.tags)
@@ -147,13 +183,74 @@ export function getFields(section, db) {
   }
 
   if (section === 'categories') {
-    return [{ key: 'name', label: 'Category name', required: true }]
+    const blocked = record?.id
+      ? categoryDescendantIds(categoryRows, record.id)
+      : new Set()
+    return [
+      { key: 'name', label: 'Category name', required: true },
+      {
+        key: 'parentId',
+        label: 'Parent category',
+        type: 'select',
+        options: [
+          { value: '', label: 'No parent (top level)' },
+          ...categoryRows
+            .filter((category) => !blocked.has(Number(category.id)))
+            .map((category) => ({
+              value: category.id,
+              label: category.parentId ? `↳ ${category.name}` : category.name,
+            })),
+        ],
+        hint: 'Leave empty to show this category at the top level.',
+      },
+      {
+        key: 'sortOrder',
+        label: 'Sort order',
+        type: 'number',
+        defaultValue: 0,
+        hint: 'Lower numbers appear first.',
+      },
+      {
+        key: 'description',
+        label: 'Description',
+        type: 'textarea',
+        wide: true,
+      },
+      {
+        key: 'brandIds',
+        label: 'Brands',
+        type: 'multiselect',
+        options: brandRows.map((brand) => ({
+          value: brand.id,
+          label: brand.name,
+        })),
+        hint: 'Choose the brands that belong under this category.',
+        wide: true,
+      },
+      {
+        key: 'active',
+        label: 'Visible on the storefront',
+        type: 'checkbox',
+        defaultValue: true,
+      },
+    ]
   }
 
   if (section === 'brands') {
     return [
       { key: 'name', label: 'Brand name', required: true },
       { key: 'logo', label: 'Brand logo', type: 'image', wide: true },
+      {
+        key: 'categoryIds',
+        label: 'Categories',
+        type: 'multiselect',
+        options: categoryRows.map((category) => ({
+          value: category.id,
+          label: category.parentId ? `↳ ${category.name}` : category.name,
+        })),
+        hint: 'Choose the categories this brand should appear under.',
+        wide: true,
+      },
       { key: 'active', label: 'Visible on the storefront', type: 'checkbox', defaultValue: true },
     ]
   }
@@ -211,7 +308,7 @@ export function defaultsFor(section, db) {
       record[field.key] = field.defaultValue
     } else if (field.type === 'checkbox') {
       record[field.key] = false
-    } else if (field.type === 'images') {
+    } else if (field.type === 'images' || field.type === 'multiselect') {
       record[field.key] = []
     } else {
       record[field.key] = ''
@@ -243,6 +340,10 @@ export function cleanRecord(section, fields, raw) {
       record[field.key] = Boolean(value)
     } else if (field.type === 'images') {
       record[field.key] = Array.isArray(value) ? value.filter(Boolean) : []
+    } else if (field.type === 'multiselect') {
+      record[field.key] = Array.isArray(value)
+        ? value.map(Number).filter((item) => Number.isInteger(item) && item > 0)
+        : []
     } else if (field.coerce === 'number') {
       record[field.key] = value === '' ? '' : Number(value)
     } else if (typeof value === 'string') {

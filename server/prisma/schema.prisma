@@ -107,10 +107,17 @@ model Category {
   slug        String    @unique
   description String?
   active      Boolean   @default(true)
+  parentId    Int?
+  sortOrder   Int       @default(0)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
+  parent      Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children    Category[] @relation("CategoryTree")
+  brands      Brand[]
   products    Product[]
+
+  @@index([parentId])
 }
 
 model Brand {
@@ -123,6 +130,7 @@ model Brand {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
+  categories  Category[]
   products    Product[]
 }
 

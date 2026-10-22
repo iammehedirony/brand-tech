@@ -123,16 +123,30 @@ const taxonomyFields = {
   active: formBoolean,
 }
 
+const categoryHierarchyFields = {
+  parentId: optionalRelationId,
+  sortOrder: z.coerce.number().int().nonnegative(),
+}
+
 const categoryCreateSchema = z.object({
   ...taxonomyFields,
+  ...categoryHierarchyFields,
+  sortOrder: categoryHierarchyFields.sortOrder.default(0),
   description: optionalText(1000),
   active: taxonomyFields.active.default(true),
+  brandIds: formJson(
+    z.array(z.coerce.number().int().positive()).max(50),
+  ).optional(),
 })
 
 export const taxonomyCreateSchema = categoryCreateSchema
 export const taxonomyUpdateSchema = z.object({
   ...taxonomyFields,
+  ...categoryHierarchyFields,
   description: optionalText(1000),
+  brandIds: formJson(
+    z.array(z.coerce.number().int().positive()).max(50),
+  ).optional(),
 }).partial().refine(
   (value) => Object.keys(value).length > 0,
   'At least one field is required.',
@@ -140,10 +154,16 @@ export const taxonomyUpdateSchema = z.object({
 
 export const brandCreateSchema = z.object(taxonomyFields).extend({
   active: taxonomyFields.active.default(true),
+  categoryIds: formJson(
+    z.array(z.coerce.number().int().positive()).max(50),
+  ).optional(),
 })
 
 export const brandUpdateSchema = z.object({
   ...taxonomyFields,
+  categoryIds: formJson(
+    z.array(z.coerce.number().int().positive()).max(50),
+  ).optional(),
   removeImage: formBoolean.optional(),
 }).partial().refine(
   (value) => Object.keys(value).length > 0,
