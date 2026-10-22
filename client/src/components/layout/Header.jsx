@@ -1,7 +1,9 @@
+import { useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useCart } from '../../hooks/useCart'
 import { useCatalogQuery } from '../../hooks/queries/useCatalogQuery'
 import BrandLockup from './BrandLockup'
+import MobileMenu from './MobileMenu'
 import SearchBar from './SearchBar'
 import Icon from '../ui/Icon'
 
@@ -26,12 +28,25 @@ function ActionLink({ to, icon, label, count }) {
 export default function Header() {
   const { db, theme, toggleTheme } = useCatalogQuery()
   const { cartCount, wishlistCount } = useCart()
+  const [menuOpen, setMenuOpen] = useState(false)
+  const closeMenu = useCallback(() => setMenuOpen(false), [])
   const phone = db.settings?.phone || '+880 1700-000000'
   const phoneHref = `tel:${phone.replace(/[^\d+]/g, '')}`
 
   return (
     <header className="relative z-[60] border-b border-white/[0.08] bg-[rgba(10,10,13,0.7)] backdrop-blur-[20px] backdrop-saturate-150">
       <div className="bt-shell flex flex-wrap items-center gap-2.5 py-2 min-[641px]:flex-nowrap md:gap-5 md:py-3.5">
+        <button
+          type="button"
+          aria-label="Open menu"
+          aria-expanded={menuOpen}
+          aria-controls={menuOpen ? 'bt-mobile-menu' : undefined}
+          onClick={() => setMenuOpen(true)}
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white transition-colors hover:text-primary min-[761px]:hidden"
+        >
+          <Icon name="menu" size={21} />
+        </button>
+
         <BrandLockup />
 
         <SearchBar className="order-3 basis-full min-[641px]:order-none min-[641px]:mx-auto min-[641px]:max-w-[620px] min-[641px]:basis-auto" />
@@ -63,6 +78,8 @@ export default function Header() {
           </a>
         </div>
       </div>
+
+      {menuOpen ? <MobileMenu onClose={closeMenu} /> : null}
     </header>
   )
 }

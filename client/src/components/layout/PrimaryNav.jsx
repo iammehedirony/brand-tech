@@ -65,7 +65,7 @@ export default function PrimaryNav() {
   return (
     <nav
       ref={navRef}
-      className="bt-no-print relative border-t border-white/[0.06] bg-[rgba(10,10,13,0.55)] backdrop-blur-[16px]"
+      className="bt-no-print relative hidden border-t border-white/[0.06] bg-[rgba(10,10,13,0.55)] backdrop-blur-[16px] min-[761px]:block"
       onMouseLeave={scheduleClose}
       onBlur={handleBlur}
       onKeyDown={(event) => {
