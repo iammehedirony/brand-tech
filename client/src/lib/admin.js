@@ -117,7 +117,6 @@ export function getFields(section, db, record = null) {
   const brandRows = (db.brands || []).filter(
     (brand) => typeof brand === 'object' && brand,
   )
-  const categories = optionNames(db.categories)
   const brands = optionNames(db.brands)
   const tags = optionNames(db.tags)
 
@@ -136,15 +135,33 @@ export function getFields(section, db, record = null) {
         type: 'images',
         required: true,
         requiredMessage: 'At least one product image is required.',
-        hint: 'At least one image is required.',
+        hint: 'Upload up to 10 images. The first image is used as the main image.',
         wide: true,
       },
       {
-        key: 'cat',
-        label: 'Category',
-        type: 'select',
-        options: categories,
+        key: 'categoryIds',
+        label: 'Categories',
+        type: 'multiselect',
+        options: categoryRows.map((category) => ({
+          value: category.id,
+          label: category.parentId ? `- ${category.name}` : category.name,
+        })),
         required: true,
+        requiredMessage: 'Choose at least one category.',
+        hint: 'A product can appear in more than one category.',
+        wide: true,
+      },
+      {
+        key: 'primaryCategoryId',
+        label: 'Primary category',
+        type: 'select',
+        options: categoryRows.map((category) => ({
+          value: category.id,
+          label: category.parentId ? `- ${category.name}` : category.name,
+        })),
+        required: true,
+        requiredMessage: 'Choose the primary category.',
+        hint: 'The primary category is used in breadcrumbs and legacy links.',
       },
       { key: 'brand', label: 'Brand', type: 'select', options: ['', ...brands] },
       {
@@ -286,9 +303,7 @@ export function getFields(section, db, record = null) {
   if (section === 'banners') {
     return [
       { key: 'title', label: 'Title', required: true },
-      { key: 'text', label: 'Text', type: 'textarea', wide: true },
-      { key: 'btn', label: 'Button label' },
-      { key: 'link', label: 'Button link', placeholder: 'e.g. Categories or Products' },
+      { key: 'link', label: 'Button link', placeholder: 'e.g. /categories or /products' },
       { key: 'logo', label: 'Banner image', type: 'image', wide: true },
       { key: 'order', label: 'Sort order', type: 'number', defaultValue: 1 },
       { key: 'active', label: 'Active', type: 'checkbox', defaultValue: true },
@@ -352,9 +367,9 @@ export function cleanRecord(section, fields, raw) {
   })
 
   if (section === 'products' && !record.code) {
-    record.code = `BT-${String(record.cat || 'ITEM').slice(0, 3).toUpperCase()}-${Date.now()
-      .toString()
-      .slice(-5)}`
+    record.code = `BT-${String(record.primaryCategoryId || 'ITEM')
+      .slice(0, 3)
+      .toUpperCase()}-${Date.now().toString().slice(-5)}`
   }
 
   return record

@@ -1,35 +1,30 @@
 import { Link } from 'react-router-dom'
 import { categoryPath } from '../../data/navigation'
-import { subcategoriesForCategory } from '../../data/productTaxonomy'
+import { productCategoryNames } from '../../lib/catalog'
 
 function categoryLink(category, params = {}) {
   const query = new URLSearchParams(params).toString()
-  return `${categoryPath(category.name)}${query ? `?${query}` : ''}`
+  return `${categoryPath(category)}${query ? `?${query}` : ''}`
 }
 
 export default function MegaMenu({ category, products, left, onMouseEnter, onNavigate }) {
-  const categoryProducts = products.filter((product) => product.cat === category.name)
-  const partCounts = new Map()
+  const categoryProducts = products.filter((product) =>
+    productCategoryNames(product).includes(category.name),
+  )
   const brands = new Map()
 
   for (const product of categoryProducts) {
-    if (product.part) {
-      partCounts.set(product.part, (partCounts.get(product.part) || 0) + 1)
-    }
     if (product.brand) brands.set(product.brand, (brands.get(product.brand) || 0) + 1)
   }
 
   const children = Array.isArray(category.children) ? category.children : []
-  const subcategories = children.length
+  const navigationItems = children.length
     ? children.map((child) => ({
         label: child.name,
         value: String(child.id),
         to: categoryPath(child),
         count: child._count?.products ?? 0,
       }))
-    : subcategoriesForCategory(category)
-  const navigationItems = subcategories.length
-    ? subcategories
     : [{ label: `All ${category.name}`, value: '' }]
 
   const linkedBrands = new Set(
@@ -62,13 +57,7 @@ export default function MegaMenu({ category, products, left, onMouseEnter, onNav
               onClick={onNavigate}
             >
               {item.label}{' '}
-              <small>
-                {item.to
-                  ? item.count
-                  : item.value
-                    ? partCounts.get(item.value) || 0
-                    : categoryProducts.length}
-              </small>
+              <small>{item.to ? item.count : categoryProducts.length}</small>
             </Link>
           ))}
         </div>

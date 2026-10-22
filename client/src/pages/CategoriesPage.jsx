@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import Icon from '../components/ui/Icon'
 import { categoryPath, categoryTree } from '../data/navigation'
+import { productCategoryNames } from '../lib/catalog'
 import { useCategoriesQuery, useProductsQuery } from '../hooks/queries/useCatalogResources'
 
 export default function CategoriesPage() {
@@ -9,8 +10,9 @@ export default function CategoriesPage() {
   const categories = categoriesQuery.data || []
   const products = productsQuery.data?.products || []
   const counts = products.reduce((result, product) => {
-    const name = product.category?.name || product.cat
-    if (name) result[name] = (result[name] || 0) + 1
+    for (const name of productCategoryNames(product)) {
+      result[name] = (result[name] || 0) + 1
+    }
     return result
   }, {})
   const tree = categoryTree(categories)

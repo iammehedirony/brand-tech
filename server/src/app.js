@@ -1,7 +1,6 @@
 import cors from 'cors'
 import cookieParser from 'cookie-parser'
 import express from 'express'
-import rateLimit from 'express-rate-limit'
 import helmet from 'helmet'
 import { env } from './config/env.js'
 import {
@@ -40,21 +39,6 @@ app.use(cookieParser())
 app.use(express.json({ limit: env.requestBodyLimit }))
 app.use(express.urlencoded({ extended: true }))
 app.use(requestLogger)
-app.use(
-  '/api',
-  rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit: 100,
-    standardHeaders: 'draft-8',
-    legacyHeaders: false,
-    message: {
-      success: false,
-      error: {
-        message: 'Too many requests. Please try again later.',
-      },
-    },
-  }),
-)
 
 app.get('/', (_request, response) => {
   return sendSuccess(response, { message: 'BrandTech API is running.' })

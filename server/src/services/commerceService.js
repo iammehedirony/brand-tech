@@ -3,16 +3,23 @@ import AppError from '../utils/AppError.js'
 
 const productInclude = {
   images: { orderBy: { sortOrder: 'asc' } },
-  category: true,
+  categoryLinks: { select: { isPrimary: true, category: true } },
   brand: true,
 }
 
 function serializeProduct(product) {
+  const { categoryLinks = [], ...data } = product
   return {
-    ...product,
+    ...data,
     price: Number(product.price),
     compareAtPrice:
       product.compareAtPrice === null ? null : Number(product.compareAtPrice),
+    categories: categoryLinks
+      .slice()
+      .sort(
+        (first, second) => Number(second.isPrimary) - Number(first.isPrimary),
+      )
+      .map(({ category, isPrimary }) => ({ ...category, isPrimary })),
   }
 }
 

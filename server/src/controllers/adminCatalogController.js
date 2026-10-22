@@ -7,18 +7,38 @@ import {
   destroyAssets,
   uploadBuffer,
 } from '../utils/cloudinaryUpload.js'
+import { assertValidCategoryParent } from '../utils/categoryHierarchy.js'
+import {
+  assertBrandMatchesCategories,
+  assertCategoriesExist,
+  resolveCategorySelection,
+  syncProductCategories,
+} from '../utils/productCategories.js'
+import { orderProductImages } from '../utils/productImages.js'
+
+const categoryLinkSelect = {
+  isPrimary: true,
+  category: true,
+}
 
 const productInclude = {
-  category: true,
+  categoryLinks: { select: categoryLinkSelect },
   brand: true,
   images: { orderBy: { sortOrder: 'asc' } },
   tags: { include: { tag: true } },
 }
 
 function serializeProduct(product) {
+  const { categoryLinks = [], ...data } = product
   return {
-    ...product,
+    ...data,
     tags: product.tags?.map(({ tag }) => tag) || [],
+    categories: categoryLinks
+      .slice()
+      .sort(
+        (first, second) => Number(second.isPrimary) - Number(first.isPrimary),
+      )
+      .map(({ category, isPrimary }) => ({ ...category, isPrimary })),
   }
 }
 
@@ -30,18 +50,19 @@ export const listProducts = catchAsync(async (_request, response) => {
   return sendSuccess(response, { products: products.map(serializeProduct) })
 })
 
-function productData(body) {
+function productData(body, selection) {
   const {
     images = [],
     existingImages: _existingImages,
+    imageOrder: _imageOrder,
     tagIds = [],
-    categoryId,
+    categoryIds: _categoryIds,
+    primaryCategoryId: _primaryCategoryId,
     brandId,
     ...data
   } = body
   return {
     ...data,
-    categoryId: categoryId ?? null,
     brandId: brandId ?? null,
     images: {
       create: images,
@@ -49,10 +70,16 @@ function productData(body) {
     tags: {
       create: tagIds.map((tagId) => ({ tag: { connect: { id: tagId } } })),
     },
+    categoryLinks: {
+      create: selection.categoryIds.map((categoryId) => ({
+        categoryId,
+        isPrimary: categoryId === selection.primaryCategoryId,
+      })),
+    },
   }
 }
 
-async function uploadProductImages(files, folder, startIndex, altText) {
+async function uploadProductImages(files, folder, altText) {
   const images = []
   const publicIds = []
   try {
@@ -63,7 +90,7 @@ async function uploadProductImages(files, folder, startIndex, altText) {
         url: result.secure_url,
         publicId: result.public_id,
         altText: altText || null,
-        sortOrder: startIndex + index,
+        sortOrder: index,
       })
     }
   } catch (error) {
@@ -79,22 +106,39 @@ export const createProduct = catchAsync(async (request, response) => {
   if (existingImages.length + files.length === 0) {
     throw new AppError('At least one product image is required.', 400)
   }
+  const selection = resolveCategorySelection(
+    request.body.categoryIds ?? [],
+    request.body.primaryCategoryId ?? null,
+  )
+  await assertCategoriesExist(prisma, selection.categoryIds)
+  await assertBrandMatchesCategories(
+    prisma,
+    request.body.brandId,
+    selection.categoryIds,
+  )
   const uploaded = await uploadProductImages(
     files,
     'brandtech/products',
-    existingImages.length,
     request.body.name,
   )
+  const orderedImages = orderProductImages({
+    existingImages,
+    uploadedImages: uploaded.images,
+    imageOrder: request.body.imageOrder,
+  })
 
   try {
     const product = await prisma.product.create({
-      data: productData({
-        ...request.body,
-        images: [...existingImages, ...uploaded.images],
-      }),
+      data: productData(
+        {
+          ...request.body,
+          images: orderedImages,
+        },
+        selection,
+      ),
       include: productInclude,
     })
-    return sendSuccess(response, { product }, 201)
+    return sendSuccess(response, { product: serializeProduct(product) }, 201)
   } catch (error) {
     await destroyAssets(uploaded.publicIds)
     throw error
@@ -105,8 +149,10 @@ export const updateProduct = catchAsync(async (request, response) => {
   const {
     existingImages,
     images,
+    imageOrder,
     tagIds,
-    categoryId,
+    categoryIds,
+    primaryCategoryId,
     brandId,
     ...data
   } = request.body
@@ -121,14 +167,56 @@ export const updateProduct = catchAsync(async (request, response) => {
     throw new AppError('At least one product image is required.', 400)
   }
 
+  const current = await prisma.product.findUnique({
+    where: { id: request.params.id },
+    select: {
+      id: true,
+      brandId: true,
+      categoryLinks: {
+        select: { categoryId: true, isPrimary: true },
+      },
+    },
+  })
+  if (!current) throw new AppError('Product not found.', 404)
+
+  const currentCategoryIds = current.categoryLinks.map(
+    (link) => link.categoryId,
+  )
+  const currentPrimaryCategoryId =
+    current.categoryLinks.find((link) => link.isPrimary)?.categoryId ?? null
+
+  let selection = null
+  if (categoryIds !== undefined || primaryCategoryId !== undefined) {
+    selection = resolveCategorySelection(
+      categoryIds ?? currentCategoryIds,
+      primaryCategoryId ?? null,
+      currentPrimaryCategoryId,
+    )
+    await assertCategoriesExist(prisma, selection.categoryIds)
+  }
+
+  const effectiveCategoryIds = selection?.categoryIds ?? currentCategoryIds
+  const effectiveBrandId = brandId !== undefined ? brandId : current.brandId
+  if (selection || brandId !== undefined) {
+    await assertBrandMatchesCategories(
+      prisma,
+      effectiveBrandId,
+      effectiveCategoryIds,
+    )
+  }
+
   const uploaded = replaceImages
     ? await uploadProductImages(
         files,
         `brandtech/products/${request.params.id}`,
-        keepImages.length,
         request.body.name,
       )
     : { images: [], publicIds: [] }
+  const orderedImages = orderProductImages({
+    existingImages: keepImages,
+    uploadedImages: uploaded.images,
+    imageOrder,
+  })
 
   const oldPublicIds = []
   let product
@@ -141,7 +229,7 @@ export const updateProduct = catchAsync(async (request, response) => {
           select: { publicId: true, url: true },
         })
         const oldByUrl = new Map(oldImages.map((image) => [image.url, image]))
-        const nextImages = [...keepImages, ...uploaded.images].map((image) => ({
+        const nextImages = orderedImages.map((image) => ({
           ...image,
           publicId: image.publicId ?? oldByUrl.get(image.url)?.publicId ?? null,
         }))
@@ -162,7 +250,14 @@ export const updateProduct = catchAsync(async (request, response) => {
           create: tagIds.map((tagId) => ({ tag: { connect: { id: tagId } } })),
         }
       }
-      if (categoryId !== undefined) data.categoryId = categoryId
+      if (selection) {
+        await syncProductCategories(
+          transaction,
+          request.params.id,
+          selection.categoryIds,
+          selection.primaryCategoryId,
+        )
+      }
       if (brandId !== undefined) data.brandId = brandId
       return transaction.product.update({
         where: { id: request.params.id },
@@ -176,7 +271,7 @@ export const updateProduct = catchAsync(async (request, response) => {
   }
 
   await destroyAssets(oldPublicIds)
-  return sendSuccess(response, { product })
+  return sendSuccess(response, { product: serializeProduct(product) })
 })
 
 export const deleteProduct = catchAsync(async (request, response) => {
@@ -222,31 +317,10 @@ async function uploadTaxonomyImage(file, folder) {
 async function assertCategoryParent(categoryId, parentId) {
   if (parentId === undefined || parentId === null) return
 
-  if (categoryId && Number(parentId) === Number(categoryId)) {
-    throw new AppError('A category cannot be its own parent.', 400)
-  }
-
-  let current = await prisma.category.findUnique({
-    where: { id: parentId },
+  const categories = await prisma.category.findMany({
     select: { id: true, parentId: true },
   })
-  if (!current) throw new AppError('Parent category not found.', 400)
-
-  let depth = 0
-  while (current) {
-    if (categoryId && Number(current.id) === Number(categoryId)) {
-      throw new AppError(
-        'A category cannot be nested inside one of its own subcategories.',
-        400,
-      )
-    }
-    if (!current.parentId || depth > 50) break
-    current = await prisma.category.findUnique({
-      where: { id: current.parentId },
-      select: { id: true, parentId: true },
-    })
-    depth += 1
-  }
+  assertValidCategoryParent(categories, categoryId, parentId)
 }
 
 function taxonomyData(model, body, relations, mode) {
@@ -332,13 +406,17 @@ function taxonomyController(model, singular, { withImage = false } = {}) {
           _count: {
             select:
               model === 'category'
-                ? { products: true, children: true }
+                ? { productLinks: true, children: true }
                 : { products: true },
           },
         },
       })
       if (!record) throw new AppError(`${singular} not found.`, 404)
-      if (record._count.products > 0) {
+      if (
+        (model === 'category'
+          ? record._count.productLinks
+          : record._count.products) > 0
+      ) {
         throw new AppError(
           `This ${singular} is used by products. Deactivate it instead.`,
           409,

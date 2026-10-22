@@ -1,10 +1,19 @@
 import { Link } from 'react-router-dom'
 import Icon from '../ui/Icon'
-import { categoryPath, isRootCategory } from '../../data/navigation'
+import {
+  categoryPath,
+  isRootCategory,
+  sortCategories,
+} from '../../data/navigation'
+
+const MAX_HOME_CATEGORIES = 9
 
 export default function CategoryStrip({ categories }) {
-  const roots = categories.filter(isRootCategory)
-  const rootCategories = roots.length ? roots : categories
+  const roots = sortCategories(categories.filter(isRootCategory))
+  const rootCategories = (roots.length ? roots : sortCategories(categories)).slice(
+    0,
+    MAX_HOME_CATEGORIES,
+  )
 
   return (
     <section aria-label="Shop by category">

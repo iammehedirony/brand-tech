@@ -4,7 +4,7 @@ import PagePlaceholder from '../components/ui/PagePlaceholder'
 import ProductExplorer from '../components/catalog/ProductExplorer'
 import { useCategoryQuery } from '../hooks/queries/useCatalogResources'
 import { categoryPath } from '../data/navigation'
-import { subcategoriesForCategory } from '../data/productTaxonomy'
+import { partOptionsForProducts } from '../data/productTaxonomy'
 
 export default function CategoryPage() {
   const { categorySlug } = useParams()
@@ -91,7 +91,7 @@ export default function CategoryPage() {
         initialCategory="All"
         initialPart={initialPart}
         initialBrand={initialBrand}
-        partOptions={subcategoriesForCategory(category)}
+        partOptions={partOptionsForProducts(products)}
         emptyMessage={`No ${category.name.toLowerCase()} products match the selected filters.`}
       />
     </div>

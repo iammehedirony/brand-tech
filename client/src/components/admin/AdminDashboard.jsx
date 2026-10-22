@@ -106,7 +106,7 @@ export default function AdminDashboard() {
                 <div className="bt-adm-list-row" key={product.id}>
                   <span className="grow">
                     <b>{product.name}</b>
-                    <small>{product.cat} · {product.brand || 'No brand'}</small>
+                    <small>{product.primaryCategory?.name || 'No category'} · {product.brand || 'No brand'}</small>
                   </span>
                   <span className={`bt-adm-badge ${Number(product.stock) <= 0 ? 'r' : 'o'}`}>
                     {Number(product.stock) <= 0 ? 'Out' : `${product.stock} left`}

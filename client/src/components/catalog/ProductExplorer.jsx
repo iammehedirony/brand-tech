@@ -3,9 +3,10 @@ import Icon from '../ui/Icon'
 import ProductCard from './ProductCard'
 import {
   filterProducts,
+  productCategoryNames,
   sortProducts,
 } from '../../lib/catalog'
-import { getStoreCategories } from '../../data/navigation'
+import { getStoreCategories, isRootCategory } from '../../data/navigation'
 
 const SORT_OPTIONS = [
   ['', 'Sort: default'],
@@ -29,12 +30,13 @@ export default function ProductExplorer({
   initialPart = '',
   partOptions = [],
   showCategoryChips = true,
+  rootCategoriesOnly = false,
   emptyMessage = 'Try a different category or clear the filters.',
   serverMode = false,
   pagination = null,
   onPageChange,
 }) {
-  const categories = getStoreCategories(db)
+  const categories = useMemo(() => getStoreCategories(db), [db])
   const [category, setCategory] = useState(initialCategory)
   const [brand, setBrand] = useState(initialBrand)
   const [part, setPart] = useState(initialPart)
@@ -46,18 +48,72 @@ export default function ProductExplorer({
   const [filtersOpen, setFiltersOpen] = useState(false)
   const resultsRef = useRef(null)
 
-  const categoryCounts = useMemo(
-    () =>
-      products.reduce(
-        (counts, product) => {
-          counts[product.cat] = (counts[product.cat] || 0) + 1
-          counts.All += 1
-          return counts
-        },
-        { All: 0 },
-      ),
-    [products],
-  )
+  const rootCategories = useMemo(() => {
+    const roots = categories.filter(isRootCategory)
+    return rootCategoriesOnly ? roots.slice(0, 8) : roots
+  }, [categories, rootCategoriesOnly])
+  const chipCategories =
+    rootCategoriesOnly && rootCategories.length ? rootCategories : categories
+
+  const { categoryAliases, rootNameByCategoryName } = useMemo(() => {
+    if (!rootCategoriesOnly) {
+      return { categoryAliases: null, rootNameByCategoryName: null }
+    }
+
+    const categoryById = new Map(
+      categories.map((item) => [Number(item.id), item]),
+    )
+
+    function rootFor(item) {
+      let current = item
+      const seen = new Set()
+      while (
+        current?.parentId !== null &&
+        current?.parentId !== undefined &&
+        !seen.has(current.id)
+      ) {
+        seen.add(current.id)
+        const parent = categoryById.get(Number(current.parentId))
+        if (!parent) break
+        current = parent
+      }
+      return current
+    }
+
+    const aliases = {}
+    const rootNames = new Map()
+    for (const item of categories) {
+      const root = rootFor(item)
+      if (!root) continue
+      rootNames.set(item.name, root.name)
+      if (!aliases[root.name]) aliases[root.name] = []
+      aliases[root.name].push(item.name)
+    }
+
+    return { categoryAliases: aliases, rootNameByCategoryName: rootNames }
+  }, [categories, rootCategoriesOnly])
+
+  const categoryCounts = useMemo(() => {
+    const counts = { All: 0 }
+    for (const item of chipCategories) counts[item.name] = 0
+
+    for (const product of products) {
+      const names = productCategoryNames(product)
+      if (rootNameByCategoryName) {
+        const matchedRoots = new Set()
+        for (const name of names) {
+          const rootName = rootNameByCategoryName.get(name)
+          if (rootName) matchedRoots.add(rootName)
+        }
+        for (const name of matchedRoots) counts[name] = (counts[name] || 0) + 1
+      } else {
+        for (const name of names) counts[name] = (counts[name] || 0) + 1
+      }
+      counts.All += 1
+    }
+
+    return counts
+  }, [products, chipCategories, rootNameByCategoryName])
 
   const brands = useMemo(
     () =>
@@ -78,8 +134,9 @@ export default function ProductExplorer({
         stockOnly,
         min,
         max,
+        categoryAliases,
         }),
-    [products, serverMode, category, brand, part, stockOnly, min, max],
+    [products, serverMode, category, brand, part, stockOnly, min, max, categoryAliases],
   )
 
   const sorted = useMemo(
@@ -138,7 +195,7 @@ export default function ProductExplorer({
 
         {showCategoryChips ? (
           <div className="bt-category-chips bt-scrollbar-none" aria-label="Filter by category">
-            {['All', ...categories.map((item) => item.name)].map((name) => (
+            {['All', ...chipCategories.map((item) => item.name)].map((name) => (
               <button
                 key={name}
                 type="button"

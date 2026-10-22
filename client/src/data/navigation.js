@@ -71,7 +71,3 @@ export function getStoreCategories(db) {
 
   return sortCategories(categories)
 }
-
-export function findCategory(db, slug) {
-  return getStoreCategories(db).find((category) => slugify(category.name) === slug)
-}

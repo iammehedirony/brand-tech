@@ -7,7 +7,6 @@ import BrandMarquee from '../components/home/BrandMarquee'
 import CategoryStrip from '../components/home/CategoryStrip'
 import HeroCarousel from '../components/home/HeroCarousel'
 import PerksStrip from '../components/home/PerksStrip'
-import TrustSections from '../components/home/TrustSections'
 
 export default function HomePage() {
   const { db, isLoading, error } = useCatalogQuery()
@@ -19,9 +18,7 @@ export default function HomePage() {
     .slice()
     .sort((first, second) => Number(first.order) - Number(second.order))
   const brands = (Array.isArray(db.brands) ? db.brands : [])
-    .filter((brand) =>
-      products.some((product) => product.brand === brand.name),
-    )
+    .filter((brand) => brand.active !== false)
 
   const pageErrorMessage = getApiErrorMessage(
     error,
@@ -45,16 +42,16 @@ export default function HomePage() {
       ) : (
         <>
           <CategoryStrip categories={categories} />
-          <BrandMarquee brands={brands} />
 
           <ProductExplorer
             products={products}
             db={db}
             title="Featured products"
             eyebrow="Explore the store"
+            rootCategoriesOnly
           />
 
-          <TrustSections products={products} />
+          <BrandMarquee brands={brands} />
         </>
       )}
     </div>

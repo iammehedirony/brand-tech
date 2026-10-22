@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import Icon from '../components/ui/Icon'
 import ProductCard from '../components/catalog/ProductCard'
+import ProductGallery from '../components/catalog/ProductGallery'
 import {
   getComparingPrice,
   getDiscountPercent,
@@ -41,12 +42,10 @@ function ProductDetail({ product, db }) {
   const regularPrice = Number(product.old) || Number(product.price) || 0
   const monthlyPayment = Math.round(regularPrice / 12)
   const [activeTab, setActiveTab] = useState('description')
-  const [imageIndex, setImageIndex] = useState(0)
   const [quantity, setQuantity] = useState(1)
   const [payment, setPayment] = useState('cash')
   const [actionNote, setActionNote] = useState('')
   const outOfStock = Number(product.stock) <= 0
-  const activeImage = images[Math.min(imageIndex, images.length - 1)]
   const wished = wishlist.includes(Number(product.id))
 
   useEffect(() => {
@@ -110,7 +109,14 @@ function ProductDetail({ product, db }) {
       <nav className="bt-breadcrumb" aria-label="Breadcrumb">
         <Link to="/">Home</Link>
         <span>/</span>
-        <Link to={categoryPath(product.cat)}>{product.cat}</Link>
+        {product.primaryCategory ? (
+          <>
+            <Link to={categoryPath(product.primaryCategory)}>
+              {product.primaryCategory.name}
+            </Link>
+            <span>/</span>
+          </>
+        ) : null}
         {product.brand ? (
           <>
             <span>/</span>
@@ -125,33 +131,12 @@ function ProductDetail({ product, db }) {
 
       <div className="bt-pdp-grid">
         <div className="bt-pdp-media">
-          <div className="bt-pdp-visual">
-            {activeImage ? (
-              <img src={activeImage} alt={product.name} />
-            ) : (
-              <Icon
-                name={product.icon || 'pc'}
-                size={120}
-                strokeWidth={1}
-              />
-            )}
-            {discount ? <span className="bt-card-discount">-{discount}%</span> : null}
-          </div>
-          {images.length > 1 ? (
-            <div className="bt-pdp-thumbs">
-              {images.map((image, index) => (
-                <button
-                  key={image}
-                  type="button"
-                  onClick={() => setImageIndex(index)}
-                  className={index === imageIndex ? 'is-active' : ''}
-                  aria-label={`Show image ${index + 1}`}
-                >
-                  <img src={image} alt="" />
-                </button>
-              ))}
-            </div>
-          ) : null}
+          <ProductGallery
+            images={images}
+            name={product.name}
+            icon={product.icon}
+            discount={discount}
+          />
         </div>
 
         <div className="bt-pdp-summary">

@@ -11,6 +11,15 @@ import {
 } from '../../lib/admin'
 import Icon from '../ui/Icon'
 
+const MAX_PRODUCT_IMAGES = 10
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024
+const ALLOWED_IMAGE_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/avif',
+])
+
 function ImageField({ value, onChange, onFile, label }) {
   const [busy, setBusy] = useState(false)
 
@@ -178,26 +187,57 @@ function SpecificationsField({ value, onChange }) {
 
 function ImagesField({ value, onChange }) {
   const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
   const images = Array.isArray(value) ? value : []
+  const remaining = Math.max(0, MAX_PRODUCT_IMAGES - images.length)
 
   async function choose(event) {
     const files = [...(event.target.files || [])]
     event.target.value = ''
     if (!files.length) return
+
+    setError('')
+    if (!remaining) {
+      setError(`You can upload up to ${MAX_PRODUCT_IMAGES} images per product.`)
+      return
+    }
+
     setBusy(true)
     const next = [...images]
+    const rejected = []
     try {
       for (const file of files) {
-        if (next.length >= 6) break
-        next.push(await imageToDataUrl(file, 900, 0.82))
+        if (next.length >= MAX_PRODUCT_IMAGES) {
+          rejected.push(`${file.name}: limit reached`)
+          continue
+        }
+        if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+          rejected.push(`${file.name}: unsupported format`)
+          continue
+        }
+        if (file.size > MAX_IMAGE_BYTES) {
+          rejected.push(`${file.name}: larger than 5 MB`)
+          continue
+        }
+        try {
+          next.push(await imageToDataUrl(file, 1200, 0.85))
+        } catch {
+          rejected.push(`${file.name}: could not be processed`)
+        }
       }
-      onChange(next)
+      if (next.length !== images.length) onChange(next)
+      if (rejected.length) {
+        setError(
+          `${rejected.slice(0, 3).join(' · ')}${rejected.length > 3 ? ` · +${rejected.length - 3} more` : ''}`,
+        )
+      }
     } finally {
       setBusy(false)
     }
   }
 
   function remove(index) {
+    setError('')
     onChange(images.filter((_, position) => position !== index))
   }
 
@@ -234,17 +274,25 @@ function ImagesField({ value, onChange }) {
       )}
       <label className="bt-adm-btn lt sm" style={{ cursor: 'pointer' }}>
         <Icon name="upload" size={13} />
-        {busy ? 'Processing...' : 'Add images'}
+        {busy
+          ? 'Processing...'
+          : images.length
+            ? 'Add more images'
+            : 'Add images'}
         <input
           type="file"
           accept=".jpg,.jpeg,.png,.webp,.avif,image/jpeg,image/png,image/webp,image/avif"
           multiple
           onChange={choose}
-          disabled={busy || images.length >= 6}
+          disabled={busy || !remaining}
           style={{ display: 'none' }}
         />
       </label>
-      <small style={{ marginLeft: 6 }}>Up to 6 images. The first image is the main image.</small>
+      <small style={{ marginLeft: 6 }}>
+        {images.length} / {MAX_PRODUCT_IMAGES} images. Select multiple files at
+        once. The first image is the main image.
+      </small>
+      {error ? <small className="bt-adm-images-error">{error}</small> : null}
     </div>
   )
 }
@@ -262,27 +310,33 @@ export default function AdminForm({
     const base = getFields(section, db, record)
     if (section !== 'categories') return base
 
-    const creating = !record?.id
-    return base
-      .filter((field) => !(creating && !subcategory && field.key === 'parentId'))
-      .map((field) =>
-        field.key === 'parentId' && creating && subcategory
-          ? {
-              ...field,
-              required: true,
-              requiredMessage: 'Choose the parent category for this subcategory.',
-              hint: 'This subcategory will appear under the selected parent.',
-              options: [
-                {
-                  value: '',
-                  label: 'Select a parent category',
-                  disabled: true,
-                },
-                ...(field.options || []).filter((option) => option.value !== ''),
-              ],
-            }
-          : field,
-      )
+    const editingSubcategory = Boolean(record?.id && record?.parentId)
+    const isSubcategory = subcategory || editingSubcategory
+    if (!isSubcategory) {
+      return base.filter((field) => field.key !== 'parentId')
+    }
+
+    return base.map((field) =>
+      field.key === 'parentId'
+        ? {
+            ...field,
+            required: true,
+            requiredMessage: 'Choose the parent category for this subcategory.',
+            hint: 'This subcategory will appear under the selected parent.',
+            options: [
+              {
+                value: '',
+                label: 'Select a parent category',
+                disabled: true,
+              },
+              ...(field.options || []).filter(
+                (option) =>
+                  option.value !== '' && Number(option.value) !== Number(record?.id),
+              ),
+            ],
+          }
+        : field,
+    )
   }, [section, db, record, subcategory])
   const [values, setValues] = useState(() => {
     const base = defaultsFor(section, db)
@@ -291,6 +345,13 @@ export default function AdminForm({
       next.brandIds = Array.isArray(record?.brandIds)
         ? record.brandIds
         : (record?.brands || []).map((brand) => brand.id)
+    }
+    if (section === 'products') {
+      next.categoryIds = Array.isArray(record?.categoryIds)
+        ? record.categoryIds
+        : (record?.categories || []).map((category) => category.id)
+      next.primaryCategoryId =
+        record?.primaryCategoryId || next.categoryIds[0] || ''
     }
     if (section === 'brands') {
       next.logo = record?.logo || record?.imageUrl || ''
@@ -318,7 +379,18 @@ export default function AdminForm({
   }, [onClose])
 
   function update(key, value) {
-    setValues((current) => ({ ...current, [key]: value }))
+    setValues((current) => {
+      if (section === 'products' && key === 'categoryIds') {
+        const categoryIds = Array.isArray(value) ? value.map(Number) : []
+        const primaryCategoryId = categoryIds.includes(
+          Number(current.primaryCategoryId),
+        )
+          ? current.primaryCategoryId
+          : categoryIds[0] || ''
+        return { ...current, categoryIds, primaryCategoryId }
+      }
+      return { ...current, [key]: value }
+    })
   }
 
   async function submit(event) {
@@ -469,7 +541,17 @@ export default function AdminForm({
     }
 
     if (field.type === 'select') {
-      const options = field.options || []
+      let options = field.options || []
+      if (section === 'products' && field.key === 'primaryCategoryId') {
+        const selected = new Set(
+          (Array.isArray(values.categoryIds) ? values.categoryIds : []).map(
+            Number,
+          ),
+        )
+        options = options.filter((option) =>
+          selected.has(Number(option.value)),
+        )
+      }
       return (
         <label className={`bt-adm-field${field.wide ? ' wide' : ''}`} key={field.key}>
           <span>

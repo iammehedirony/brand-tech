@@ -3,9 +3,19 @@ import AppError from '../utils/AppError.js'
 import catchAsync from '../utils/catchAsync.js'
 import { getPaginationMeta } from '../utils/pagination.js'
 import { sendSuccess } from '../utils/response.js'
+import {
+  categorySubtreeProductCounts,
+  descendantCategoryIds,
+  visibleCategoryIds,
+} from '../utils/categoryVisibility.js'
+
+const categoryLinkSelect = {
+  isPrimary: true,
+  category: true,
+}
 
 const productInclude = {
-  category: true,
+  categoryLinks: { select: categoryLinkSelect },
   brand: true,
   images: { orderBy: { sortOrder: 'asc' } },
   tags: { include: { tag: true } },
@@ -25,7 +35,7 @@ const productSelect = {
   active: true,
   part: true,
   warranty: true,
-  category: true,
+  categoryLinks: { select: categoryLinkSelect },
   brand: true,
   images: { orderBy: { sortOrder: 'asc' } },
   tags: { include: { tag: true } },
@@ -34,9 +44,17 @@ const productSelect = {
 }
 
 function serializeProduct(product) {
+  const { categoryLinks = [], ...data } = product
+  const categories = categoryLinks
+    .slice()
+    .sort(
+      (first, second) => Number(second.isPrimary) - Number(first.isPrimary),
+    )
+    .map(({ category, isPrimary }) => ({ ...category, isPrimary }))
   return {
-    ...product,
+    ...data,
     tags: product.tags?.map(({ tag }) => tag) || [],
+    categories,
   }
 }
 
@@ -45,10 +63,36 @@ function serializeBrand(brand) {
   return data
 }
 
-function productWhere(query, includeInactive = false) {
+async function loadCategoryState() {
+  const categories = await prisma.category.findMany({
+    select: { id: true, parentId: true, slug: true, active: true },
+  })
+  return { categories, visible: visibleCategoryIds(categories) }
+}
+
+async function productWhere(query, includeInactive = false, state = null) {
   const where = includeInactive ? {} : { active: true }
+  const categoryState =
+    !includeInactive || query.category
+      ? state || (await loadCategoryState())
+      : null
   if (query.category) {
-    where.category = { slug: query.category, active: true }
+    const category = categoryState.categories.find(
+      (item) =>
+        item.slug === query.category &&
+        item.active &&
+        categoryState.visible.has(item.id),
+    )
+    const categoryIds = category
+      ? descendantCategoryIds(categoryState.categories, category.id, {
+          visibleOnly: true,
+        })
+      : []
+    where.categoryLinks = { some: { categoryId: { in: categoryIds } } }
+  } else if (!includeInactive) {
+    where.categoryLinks = {
+      some: { categoryId: { in: [...categoryState.visible] } },
+    }
   }
   if (query.brand) {
     where.brand = { slug: query.brand, active: true }
@@ -82,7 +126,8 @@ export const listProducts = catchAsync(async (request, response) => {
   const { page, limit, sort, ...filters } =
     request.validatedQuery || request.query
   const skip = (page - 1) * limit
-  const where = productWhere(filters)
+  const state = await loadCategoryState()
+  const where = await productWhere(filters, false, state)
   const products = await prisma.product.findMany({
     where,
     select: productSelect,
@@ -100,8 +145,15 @@ export const listProducts = catchAsync(async (request, response) => {
 })
 
 export const getProduct = catchAsync(async (request, response) => {
+  const state = await loadCategoryState()
   const product = await prisma.product.findFirst({
-    where: { id: request.params.id, active: true },
+    where: {
+      id: request.params.id,
+      active: true,
+      categoryLinks: {
+        some: { categoryId: { in: [...state.visible] } },
+      },
+    },
     include: productInclude,
   })
   if (!product) throw new AppError('Product not found.', 404)
@@ -109,8 +161,15 @@ export const getProduct = catchAsync(async (request, response) => {
 })
 
 export const getProductBySlug = catchAsync(async (request, response) => {
+  const state = await loadCategoryState()
   const product = await prisma.product.findFirst({
-    where: { slug: request.params.slug, active: true },
+    where: {
+      slug: request.params.slug,
+      active: true,
+      categoryLinks: {
+        some: { categoryId: { in: [...state.visible] } },
+      },
+    },
     include: productInclude,
   })
   if (!product) throw new AppError('Product not found.', 404)
@@ -120,45 +179,129 @@ export const getProductBySlug = catchAsync(async (request, response) => {
 export const searchProducts = listProducts
 
 export const listCategories = catchAsync(async (_request, response) => {
-  const categories = await prisma.category.findMany({
-    where: { active: true },
-    include: {
-      parent: { select: { id: true, name: true, slug: true } },
-      brands: {
-        where: { active: true },
-        select: { id: true, name: true, slug: true },
-        orderBy: { name: 'asc' },
+  const state = await loadCategoryState()
+  const [categories, productLinks] = await Promise.all([
+    prisma.category.findMany({
+      where: { id: { in: [...state.visible] } },
+      include: {
+        parent: { select: { id: true, name: true, slug: true } },
+        brands: {
+          where: { active: true },
+          select: { id: true, name: true, slug: true },
+          orderBy: { name: 'asc' },
+        },
+        _count: {
+          select: { brands: true, children: true },
+        },
       },
-      _count: { select: { products: true, brands: true, children: true } },
-    },
-    orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+    }),
+    prisma.product.findMany({
+      where: {
+        active: true,
+        categoryLinks: {
+          some: { categoryId: { in: [...state.visible] } },
+        },
+      },
+      select: {
+        active: true,
+        categoryLinks: { select: { categoryId: true } },
+      },
+    }),
+  ])
+  const productCounts = categorySubtreeProductCounts(
+    state.categories,
+    productLinks.map((product) => ({
+      active: product.active,
+      categoryIds: product.categoryLinks.map((link) => link.categoryId),
+    })),
+  )
+  return sendSuccess(response, {
+    categories: categories.map((category) => ({
+      ...category,
+      _count: {
+        ...category._count,
+        products: productCounts.get(category.id) || 0,
+      },
+    })),
   })
-  return sendSuccess(response, { categories })
 })
 
 export const getCategory = catchAsync(async (request, response) => {
-  const category = await prisma.category.findFirst({
-    where: { slug: request.params.slug, active: true },
+  const state = await loadCategoryState()
+  const current = state.categories.find(
+    (category) =>
+      category.slug === request.params.slug &&
+      category.active &&
+      state.visible.has(category.id),
+  )
+  if (!current) throw new AppError('Category not found.', 404)
+
+  const categoryIds = descendantCategoryIds(state.categories, current.id, {
+    visibleOnly: true,
+  })
+  const category = await prisma.category.findUnique({
+    where: { id: current.id },
     include: {
       parent: { select: { id: true, name: true, slug: true } },
       children: {
-        where: { active: true },
-        include: { _count: { select: { products: true, brands: true } } },
+        where: { id: { in: [...state.visible] } },
+        include: {
+          _count: { select: { brands: true } },
+        },
         orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
       },
       brands: {
         where: { active: true },
-        include: { _count: { select: { products: true } } },
         orderBy: { name: 'asc' },
       },
-      products: { where: { active: true }, select: productSelect },
     },
   })
   if (!category) throw new AppError('Category not found.', 404)
+
+  const products = await prisma.product.findMany({
+    where: {
+      active: true,
+      categoryLinks: { some: { categoryId: { in: categoryIds } } },
+    },
+    select: productSelect,
+    orderBy: { createdAt: 'desc' },
+  })
+  const childProductCounts = categorySubtreeProductCounts(
+    state.categories,
+    products.map((product) => ({
+      active: product.active,
+      categoryIds: product.categoryLinks.map(({ category }) => category.id),
+    })),
+  )
+  const brandProducts = await prisma.product.findMany({
+    where: {
+      active: true,
+      brandId: { not: null },
+      categoryLinks: { some: { categoryId: { in: categoryIds } } },
+    },
+    select: { brandId: true },
+  })
+  const brandCounts = new Map()
+  for (const { brandId } of brandProducts) {
+    brandCounts.set(brandId, (brandCounts.get(brandId) || 0) + 1)
+  }
+
   return sendSuccess(response, {
     category: {
       ...category,
-      products: category.products.map(serializeProduct),
+      children: category.children.map((child) => ({
+        ...child,
+        _count: {
+          ...child._count,
+          products: childProductCounts.get(child.id) || 0,
+        },
+      })),
+      brands: category.brands.map((brand) => ({
+        ...brand,
+        _count: { products: brandCounts.get(brand.id) || 0 },
+      })),
+      products: products.map(serializeProduct),
     },
   })
 })
@@ -179,15 +322,24 @@ export const listBrands = catchAsync(async (_request, response) => {
 })
 
 export const getBrand = catchAsync(async (request, response) => {
+  const state = await loadCategoryState()
   const brand = await prisma.brand.findFirst({
     where: { slug: request.params.slug, active: true },
     include: {
       categories: {
-        where: { active: true },
+        where: { active: true, id: { in: [...state.visible] } },
         select: { id: true, name: true, slug: true },
         orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
       },
-      products: { where: { active: true }, select: productSelect },
+      products: {
+        where: {
+          active: true,
+          categoryLinks: {
+            some: { categoryId: { in: [...state.visible] } },
+          },
+        },
+        select: productSelect,
+      },
     },
   })
   if (!brand) throw new AppError('Brand not found.', 404)

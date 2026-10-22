@@ -9,6 +9,7 @@ import {
   moduleLabel,
   sortRows,
 } from '../../lib/admin'
+import { productCategoryNames } from '../../lib/catalog'
 import Icon from '../ui/Icon'
 import AdminForm from './AdminForm'
 import DeleteConfirmModal from './DeleteConfirmModal'
@@ -61,6 +62,7 @@ function slugify(value) {
 }
 
 const REMOTE_IMAGE = /^https?:\/\//i
+const NEW_IMAGE_SLOT = '__new__'
 
 function dataUrlToFile(dataUrl, filename) {
   const [header, encoded] = String(dataUrl).split(',')
@@ -122,14 +124,36 @@ function specificationPayload(value) {
 }
 
 function productFormData(record, db) {
-  const category = (db.categories || []).find((item) => item.name === record.cat)
+  const categoryIds = (
+    Array.isArray(record.categoryIds)
+      ? record.categoryIds
+      : (record.categories || []).map((category) => category.id)
+  )
+    .map(Number)
+    .filter((id) => Number.isInteger(id) && id > 0)
+  const primaryCategoryId =
+    Number(record.primaryCategoryId) || categoryIds[0] || ''
   const brand = (db.brands || []).find((item) => item.name === record.brand)
   const tags = (db.tags || []).filter((item) => item.name === record.tag)
-  const allImages = Array.isArray(record.images) ? record.images : []
-  const existingImages = allImages
-    .filter((url) => REMOTE_IMAGE.test(String(url)))
-    .map((url, index) => ({ url, altText: record.name || null, sortOrder: index }))
-  const newImages = allImages.filter((url) => String(url).startsWith('data:'))
+  const allImages = Array.isArray(record.images)
+    ? record.images.map((url) => String(url || '')).filter(Boolean)
+    : []
+  const existingImages = []
+  const newImages = []
+  const imageOrder = []
+  allImages.forEach((url) => {
+    if (REMOTE_IMAGE.test(url)) {
+      existingImages.push({
+        url,
+        altText: record.name || null,
+        sortOrder: imageOrder.length,
+      })
+      imageOrder.push(url)
+    } else if (url.startsWith('data:')) {
+      newImages.push(url)
+      imageOrder.push(NEW_IMAGE_SLOT)
+    }
+  })
 
   const formData = new FormData()
   const append = (key, value) => {
@@ -149,9 +173,11 @@ function productFormData(record, db) {
   append('active', record.active !== false)
   append('part', record.part || 'OTHER')
   append('warranty', record.warranty)
-  append('categoryId', category?.id ?? '')
-  append('brandId', brand?.id ?? '')
+  formData.append('categoryIds', JSON.stringify(categoryIds))
+  formData.append('primaryCategoryId', String(primaryCategoryId || ''))
+  formData.append('brandId', brand?.id ? String(brand.id) : '')
   formData.append('existingImages', JSON.stringify(existingImages))
+  formData.append('imageOrder', JSON.stringify(imageOrder))
   formData.append('tagIds', JSON.stringify(tags.map((tag) => tag.id)))
   newImages.forEach((dataUrl, index) => {
     formData.append('images', dataUrlToFile(dataUrl, `product-${Date.now()}-${index}.webp`))
@@ -209,7 +235,11 @@ function columnsFor(section, db, settings) {
           </>
         ),
       },
-      { label: 'Category', render: (row) => row.cat || '-' },
+      {
+        label: 'Categories',
+        render: (row) =>
+          productCategoryNames(row).join(', ') || '-',
+      },
       { label: 'Brand', render: (row) => row.brand || '-' },
       { label: 'Price', render: (row) => money(row.price, settings) },
       {
@@ -305,7 +335,9 @@ function columnsFor(section, db, settings) {
         label: 'Products',
         render: (row) =>
           row._count?.products ??
-          (db.products || []).filter((product) => product.cat === row.name).length,
+          (db.products || []).filter((product) =>
+            productCategoryNames(product).includes(row.name),
+          ).length,
       },
       { label: 'Subcategories', render: (row) => row._count?.children ?? 0 },
       { label: 'Brands', render: (row) => row._count?.brands ?? 0 },
@@ -354,10 +386,14 @@ function columnsFor(section, db, settings) {
       {
         label: 'Banner',
         render: (row) => (
-          <>
+          <span className="bt-adm-inline">
+            {row.image || row.imageUrl ? (
+              <img className="bt-adm-thumb" src={row.image || row.imageUrl} alt="" />
+            ) : (
+              <span className="bt-adm-thumb icon"><Icon name="image" size={15} /></span>
+            )}
             <span className="main">{row.title}</span>
-            <span className="sub">{row.text?.slice(0, 60) || '-'}</span>
-          </>
+          </span>
         ),
       },
       { label: 'Link', render: (row) => row.link || '-' },
@@ -369,6 +405,66 @@ function columnsFor(section, db, settings) {
   return [
     { label: 'Name', render: (row) => <span className="main">{row.name || row.title || row.id}</span> },
     { label: 'Date', render: (row) => row.date || '-' },
+  ]
+}
+
+function categoryParentColumns(categories) {
+  return [
+    {
+      label: 'Parent Category',
+      render: (row) => (
+        <>
+          <span className="main">{row.name}</span>
+          {row.slug ? <span className="sub">/{row.slug}</span> : null}
+        </>
+      ),
+    },
+    {
+      label: 'Sub-categories',
+      render: (row) => {
+        const children = categories.filter(
+          (category) => Number(category.parentId) === Number(row.id),
+        )
+        if (!children.length) return '-'
+        return (
+          <span className="bt-adm-chip-list">
+            {children.map((child) => (
+              <span className="bt-adm-chip" key={child.id}>{child.name}</span>
+            ))}
+          </span>
+        )
+      },
+    },
+    {
+      label: 'Products',
+      render: (row) => row._count?.products ?? 0,
+    },
+    { label: 'Brands', render: (row) => row._count?.brands ?? 0 },
+    { label: 'Status', render: (row) => activeBadge(row.active) },
+  ]
+}
+
+function categorySubColumns(categories) {
+  return [
+    {
+      label: 'Sub-category',
+      render: (row) => (
+        <>
+          <span className="main">{row.name}</span>
+          {row.slug ? <span className="sub">/{row.slug}</span> : null}
+        </>
+      ),
+    },
+    {
+      label: 'Parent Category',
+      render: (row) =>
+        row.parent?.name ||
+        categories.find((category) => Number(category.id) === Number(row.parentId))?.name ||
+        '-',
+    },
+    { label: 'Products', render: (row) => row._count?.products ?? 0 },
+    { label: 'Brands', render: (row) => row._count?.brands ?? 0 },
+    { label: 'Status', render: (row) => activeBadge(row.active) },
   ]
 }
 
@@ -398,6 +494,18 @@ export default function AdminCollection({ section }) {
     if (!term) return rows
     return rows.filter((row) => JSON.stringify(row).toLowerCase().includes(term))
   }, [query, rows])
+
+  const categories = useMemo(() => viewDb.categories || [], [viewDb.categories])
+  const parentRows = useMemo(
+    () => filtered.filter((row) => row.parentId === null || row.parentId === undefined),
+    [filtered],
+  )
+  const subRows = useMemo(
+    () => filtered.filter((row) => row.parentId !== null && row.parentId !== undefined),
+    [filtered],
+  )
+  const parentColumns = useMemo(() => categoryParentColumns(categories), [categories])
+  const subColumns = useMemo(() => categorySubColumns(categories), [categories])
 
   function openNew() {
     setEditing(null)
@@ -547,13 +655,81 @@ export default function AdminCollection({ section }) {
 
   const canToggle = section !== 'orders' && getFields(section, viewDb).some((field) => field.key === 'active')
 
+  function renderActions(row) {
+    return (
+      <td className="actions">
+        {canToggle ? (
+          <button
+            className="bt-adm-btn sm lt"
+            type="button"
+            onClick={() => toggleActive(row)}
+            title={row.active === false ? 'Publish' : 'Hide'}
+          >
+            <Icon name={row.active === false ? 'eye' : 'x'} size={12} />
+          </button>
+        ) : null}
+        <button className="bt-adm-btn sm lt" type="button" onClick={() => openEdit(row)}>
+          <Icon name="edit" size={12} />
+          Edit
+        </button>
+        {NO_DELETE.has(section) ? null : (
+          <button className="bt-adm-btn sm d" type="button" onClick={() => setDeleteTarget(row)}>
+            <Icon name="trash" size={12} />
+          </button>
+        )}
+      </td>
+    )
+  }
+
+  function renderTable(tableRows, tableColumns, emptyText) {
+    return (
+      <div className="bt-adm-card">
+        {tableRows.length ? (
+          <div className="bt-adm-table-wrap">
+            <table className="bt-adm-table">
+              <thead>
+                <tr>
+                  {tableColumns.map((column, index) => (
+                    <th key={`${column.label}-${index}`}>{column.label}</th>
+                  ))}
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {tableRows.map((row) => (
+                  <tr key={`${section}-${row.id}`}>
+                    {tableColumns.map((column, index) => (
+                      <td key={`${column.label}-${index}`}>{column.render(row)}</td>
+                    ))}
+                    {renderActions(row)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="bt-adm-empty">{emptyText}</div>
+        )}
+      </div>
+    )
+  }
+
   return (
     <>
       <div className="bt-adm-head">
         <div>
           <h2>{label}</h2>
           <p>
-            {filtered.length} {filtered.length === 1 ? 'record' : 'records'}
+            {section === 'categories' ? (
+              <>
+                {parentRows.length} parent {parentRows.length === 1 ? 'category' : 'categories'} ·{' '}
+                {subRows.length} {subRows.length === 1 ? 'sub-category' : 'sub-categories'}
+              </>
+            ) : (
+              <>
+                {filtered.length} {filtered.length === 1 ? 'record' : 'records'}
+              </>
+            )}
             {query ? ` matching “${query}”` : ''}.
           </p>
         </div>
@@ -567,75 +743,67 @@ export default function AdminCollection({ section }) {
               aria-label={`Search ${label}`}
             />
           </label>
-          {NO_ADD.has(section) ? null : (
-            <>
-              <button className="bt-adm-btn" type="button" onClick={openNew}>
-                <Icon name="plus" size={14} />
-                Add {singular}
-              </button>
-              {section === 'categories' ? (
-                <button className="bt-adm-btn lt" type="button" onClick={openNewSubcategory}>
-                  <Icon name="plus" size={14} />
-                  Add subcategory
-                </button>
-              ) : null}
-            </>
+          {NO_ADD.has(section) ? null : section === 'categories' ? (
+            <button className="bt-adm-btn" type="button" onClick={openNew}>
+              <Icon name="plus" size={14} />
+              Add parent category
+            </button>
+          ) : (
+            <button className="bt-adm-btn" type="button" onClick={openNew}>
+              <Icon name="plus" size={14} />
+              Add {singular}
+            </button>
           )}
         </div>
       </div>
 
-      <div className="bt-adm-card">
-        {filtered.length ? (
-          <div className="bt-adm-table-wrap">
-            <table className="bt-adm-table">
-              <thead>
-                <tr>
-                  {columns.map((column, index) => (
-                    <th key={`${column.label}-${index}`}>{column.label}</th>
-                  ))}
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((row) => (
-                  <tr key={`${section}-${row.id}`}>
-                    {columns.map((column, index) => (
-                      <td key={`${column.label}-${index}`}>{column.render(row)}</td>
-                    ))}
-                    <td className="actions">
-                      {canToggle ? (
-                        <button
-                          className="bt-adm-btn sm lt"
-                          type="button"
-                          onClick={() => toggleActive(row)}
-                          title={row.active === false ? 'Publish' : 'Hide'}
-                        >
-                          <Icon name={row.active === false ? 'eye' : 'x'} size={12} />
-                        </button>
-                      ) : null}
-                      <button className="bt-adm-btn sm lt" type="button" onClick={() => openEdit(row)}>
-                        <Icon name="edit" size={12} />
-                        Edit
-                      </button>
-                      {NO_DELETE.has(section) ? null : (
-                        <button className="bt-adm-btn sm d" type="button" onClick={() => setDeleteTarget(row)}>
-                          <Icon name="trash" size={12} />
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <div className="bt-adm-empty">
-            {query
-              ? 'No records match this search.'
-              : `No ${label.toLowerCase()} yet. ${NO_ADD.has(section) ? '' : `Add the first ${singular}.`}`}
-          </div>
-        )}
-      </div>
+      {section === 'categories' ? (
+        <>
+          <section className="bt-adm-section">
+            <div className="bt-adm-section-head">
+              <div>
+                <h3>Parent Categories</h3>
+                <p>Main categories shown at the top level of the storefront.</p>
+              </div>
+            </div>
+            {renderTable(
+              parentRows,
+              parentColumns,
+              query
+                ? 'No parent categories match this search.'
+                : 'No parent categories yet. Add the first parent category.',
+            )}
+          </section>
+
+          <section className="bt-adm-section">
+            <div className="bt-adm-section-head">
+              <div>
+                <h3>Sub-Categories</h3>
+                <p>Sub-categories grouped under their parent categories.</p>
+              </div>
+              <button className="bt-adm-btn lt sm" type="button" onClick={openNewSubcategory}>
+                <Icon name="plus" size={12} />
+                Add subcategory
+              </button>
+            </div>
+            {renderTable(
+              subRows,
+              subColumns,
+              query
+                ? 'No sub-categories match this search.'
+                : 'No sub-categories yet. Add a subcategory under a parent category.',
+            )}
+          </section>
+        </>
+      ) : (
+        renderTable(
+          filtered,
+          columns,
+          query
+            ? 'No records match this search.'
+            : `No ${label.toLowerCase()} yet. ${NO_ADD.has(section) ? '' : `Add the first ${singular}.`}`,
+        )
+      )}
 
       {formOpen ? (
         <AdminForm
@@ -647,7 +815,7 @@ export default function AdminCollection({ section }) {
           subcategory={subcategoryForm}
           title={
             editing
-              ? `Edit ${singular}`
+              ? `Edit ${section === 'categories' && editing.parentId ? 'subcategory' : singular}`
               : subcategoryForm
                 ? 'Add subcategory'
                 : `Add ${singular}`

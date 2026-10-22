@@ -21,12 +21,25 @@ function normalizeSpecifications(value) {
 export function normalizeProduct(product) {
   if (!product) return null
 
+  const categories = arrayOrEmpty(product.categories).map((category) => ({
+    ...category,
+    isPrimary: category?.isPrimary === true,
+  }))
+  const primaryCategory =
+    categories.find((category) => category.isPrimary) || categories[0] || null
+  if (primaryCategory) primaryCategory.isPrimary = true
+
   return {
     ...product,
     desc: product.desc ?? product.description ?? '',
     specifications: normalizeSpecifications(product.specifications),
     old: product.old ?? product.compareAtPrice ?? null,
-    cat: product.cat ?? product.category?.name ?? '',
+    categories,
+    primaryCategory,
+    categoryIds: categories
+      .map((category) => Number(category.id))
+      .filter((id) => Number.isInteger(id) && id > 0),
+    primaryCategoryId: primaryCategory?.id ?? '',
     brand: typeof product.brand === 'object' ? product.brand?.name || '' : product.brand || '',
     images: arrayOrEmpty(product.images).map((image) =>
       typeof image === 'string' ? image : image?.url,

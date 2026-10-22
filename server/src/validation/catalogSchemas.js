@@ -75,10 +75,14 @@ const productFields = {
   active: formBoolean,
   part: productPart,
   warranty: optionalText(255),
-  categoryId: optionalRelationId,
+  categoryIds: formJson(
+    z.array(z.coerce.number().int().positive()).max(50),
+  ).optional(),
+  primaryCategoryId: optionalRelationId,
   brandId: optionalRelationId,
   images: formJson(z.array(productImageSchema).max(30)),
   existingImages: formJson(z.array(productImageSchema).max(30)).optional(),
+  imageOrder: formJson(z.array(z.string().max(2048)).max(30)).optional(),
   tagIds: formJson(z.array(z.coerce.number().int().positive()).max(50)),
 }
 
@@ -102,18 +106,46 @@ export const productQuerySchema = z.object({
   { message: 'minPrice cannot be greater than maxPrice.', path: ['minPrice'] },
 )
 
-export const productCreateSchema = z.object(productFields).extend({
-  stock: productFields.stock.default(0),
-  active: productFields.active.default(true),
-  part: productFields.part.default('OTHER'),
-  images: productFields.images.default([]),
-  tagIds: productFields.tagIds.default([]),
-})
+export const productCreateSchema = z
+  .object(productFields)
+  .extend({
+    stock: productFields.stock.default(0),
+    active: productFields.active.default(true),
+    part: productFields.part.default('OTHER'),
+    images: productFields.images.default([]),
+    tagIds: productFields.tagIds.default([]),
+  })
+  .refine((value) => (value.categoryIds?.length || 0) > 0, {
+    message: 'At least one category is required.',
+    path: ['categoryIds'],
+  })
 
-export const productUpdateSchema = z.object(productFields).partial().refine(
-  (value) => Object.keys(value).length > 0,
-  'At least one field is required.',
-)
+export const productUpdateSchema = z
+  .object(productFields)
+  .partial()
+  .refine(
+    (value) => Object.keys(value).length > 0,
+    'At least one field is required.',
+  )
+  .refine(
+    (value) =>
+      value.categoryIds === undefined || value.categoryIds.length > 0,
+    {
+      message: 'At least one category is required.',
+      path: ['categoryIds'],
+    },
+  )
+  .refine(
+    (value) =>
+      value.categoryIds === undefined ||
+      value.primaryCategoryId === undefined ||
+      value.primaryCategoryId === null ||
+      value.categoryIds.includes(value.primaryCategoryId),
+    {
+      message: 'Primary category must be one of the selected categories.',
+      path: ['primaryCategoryId'],
+    },
+  )
 
 export const statusSchema = z.object({ active: formBoolean })
 

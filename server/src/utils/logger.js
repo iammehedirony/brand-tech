@@ -24,10 +24,4 @@ export const logger = Object.freeze({
   },
 })
 
-export const requestLogger = morgan('combined', {
-  stream: {
-    write(message) {
-      logger.info(message.trim())
-    },
-  },
-})
+export const requestLogger = morgan('dev')

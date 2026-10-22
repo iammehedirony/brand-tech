@@ -1,4 +1,5 @@
 import { Outlet } from 'react-router-dom'
+import AboutSection from './AboutSection'
 import BackToTop from './BackToTop'
 import Footer from './Footer'
 import Header from './Header'
@@ -30,6 +31,7 @@ export default function StorefrontLayout() {
         <Outlet />
       </main>
 
+      <AboutSection />
       <Footer />
       <MobileNav />
       <WhatsAppButton />

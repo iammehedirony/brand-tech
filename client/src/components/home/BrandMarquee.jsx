@@ -1,41 +1,43 @@
 import { Link } from 'react-router-dom'
-import SectionHeading from '../ui/SectionHeading'
+import Icon from '../ui/Icon'
 
-export default function BrandMarquee({ brands, title = 'Shop by brand' }) {
+export default function BrandMarquee({
+  brands,
+  eyebrow = 'Browse the store',
+  title = 'Shop by brand',
+}) {
   if (!brands.length) return null
 
-  const groupItems = brands.length < 6
-    ? Array.from({ length: 4 }, () => brands).flat()
-    : brands
+  const visibleBrands = brands.slice(0, 12)
 
   return (
-    <section className="mt-4">
-      <SectionHeading title={title} />
-      <div className="bt-brand-marquee">
-        <div className="bt-brand-track">
-          {[0, 1].map((group) => (
-            <div
-              className="bt-brand-group"
-              key={group}
-              aria-hidden={group === 1 ? 'true' : undefined}
-            >
-              {groupItems.map((brand, index) => (
-                <Link
-                  key={`${brand.id || brand.name}-${index}`}
-                  to={`/search?q=${encodeURIComponent(brand.name)}`}
-                  className="bt-brand-pill"
-                  tabIndex={group === 1 ? -1 : undefined}
-                >
-                  {brand.logo ? (
-                    <img src={brand.logo} alt="" loading="lazy" />
-                  ) : (
-                    <span>{brand.name}</span>
-                  )}
-                </Link>
-              ))}
-            </div>
-          ))}
+    <section aria-label={title}>
+      <div className="bt-section-heading">
+        <div>
+          <p className="bt-eyebrow">{eyebrow}</p>
+          <h2 className="bt-section-title">{title}</h2>
         </div>
+        <Link to="/brands" className="bt-button is-light">
+          See all brands
+          <Icon name="arrow-right" size={15} />
+        </Link>
+      </div>
+
+      <div className="bt-brands-row">
+        {visibleBrands.map((brand) => (
+          <Link
+            key={brand.id || brand.name}
+            to={`/search?q=${encodeURIComponent(brand.name)}`}
+            className="bt-brand-cell"
+            title={`Shop ${brand.name}`}
+          >
+            {brand.logo ? (
+              <img src={brand.logo} alt={brand.name} loading="lazy" />
+            ) : (
+              <span>{brand.name}</span>
+            )}
+          </Link>
+        ))}
       </div>
     </section>
   )

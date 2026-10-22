@@ -8,6 +8,7 @@ import {
 } from '../../lib/services/adminService'
 import { queryKeys } from '../../lib/query/queryKeys'
 import { money } from '../../lib/admin'
+import { productCategoryNames } from '../../lib/catalog'
 import Icon from '../ui/Icon'
 
 function PageHead({ title, subtitle, children }) {
@@ -47,7 +48,11 @@ export function AdminInventory() {
   const products = useMemo(() => {
     const term = query.trim().toLowerCase()
     return (db.products || [])
-      .filter((product) => `${product.name} ${product.code} ${product.cat}`.toLowerCase().includes(term))
+      .filter((product) =>
+        `${product.name} ${product.code} ${productCategoryNames(product).join(' ')}`
+          .toLowerCase()
+          .includes(term),
+      )
       .filter((product) => {
         const stock = edits[product.id] ?? product.stock
         if (filter === 'low') return Number(stock) > 0 && Number(stock) <= threshold
@@ -138,7 +143,7 @@ export function AdminInventory() {
                       <span className="main">{product.name}</span>
                       <span className="sub">{product.code || `#${product.id}`}</span>
                     </td>
-                    <td>{product.cat}</td>
+                    <td>{productCategoryNames(product).join(', ')}</td>
                     <td>{money(product.price, db.settings)}</td>
                     <td>
                       <input

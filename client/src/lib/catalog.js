@@ -1,10 +1,5 @@
 import { slugify } from '../data/navigation'
 
-export function parseProductId(value) {
-  const match = String(value || '').match(/^(\d+)/)
-  return match ? Number(match[1]) : null
-}
-
 export function productPath(product) {
   const id = typeof product === 'object' ? product?.id : product
   const name = typeof product === 'object' ? product?.name : ''
@@ -18,15 +13,11 @@ export function getStoreProducts(db, { includeInactive = false } = {}) {
     : products.filter((product) => product?.active !== false)
 }
 
-export function getStoreProduct(db, value) {
-  const id =
-    typeof value === 'number'
-      ? value
-      : Number.isFinite(Number(value))
-        ? Number(value)
-        : parseProductId(value)
-
-  return getStoreProducts(db).find((product) => Number(product.id) === id) || null
+export function productCategoryNames(product) {
+  const names = Array.isArray(product?.categories)
+    ? product.categories.map((category) => category?.name).filter(Boolean)
+    : []
+  return [...new Set(names)]
 }
 
 export function getSellingPrice(product) {
@@ -79,9 +70,9 @@ export function matchesProductQuery(product, query) {
   if (!normalizedQuery) return true
 
   const haystack =
-    `${product.name} ${product.brand} ${product.cat} ${product.code || ''} ${
-      product.tag || ''
-    }`.toLowerCase()
+    `${product.name} ${product.brand} ${productCategoryNames(product).join(' ')} ${
+      product.code || ''
+    } ${product.tag || ''}`.toLowerCase()
   const words = haystack.split(/[^a-z0-9]+/).filter(Boolean)
 
   return normalizedQuery
@@ -108,11 +99,21 @@ export function filterProducts(
     min = '',
     max = '',
     query = '',
+    categoryAliases = null,
   } = {},
 ) {
   return products.filter((product) => {
     if (product.active === false) return false
-    if (category !== 'All' && product.cat !== category) return false
+    const productCategories = productCategoryNames(product)
+    const categoryNames = categoryAliases?.[category]
+    if (
+      category !== 'All' &&
+      (categoryNames
+        ? !categoryNames.some((name) => productCategories.includes(name))
+        : !productCategories.includes(category))
+    ) {
+      return false
+    }
     if (brand && product.brand !== brand) return false
     if (part && product.part !== part) return false
     if (stockOnly && Number(product.stock) <= 0) return false
@@ -140,19 +141,19 @@ export function sortProducts(products, sort) {
   return sorted
 }
 
-export function searchProducts(products, query) {
-  return products.filter((product) => matchesProductQuery(product, query))
-}
-
 export function getSimilarProducts(products, product, limit = 4) {
   if (!product) return []
+
+  const productCategories = new Set(productCategoryNames(product))
 
   return products
     .filter(
       (candidate) =>
         candidate.id !== product.id &&
         candidate.active !== false &&
-        candidate.cat === product.cat,
+        productCategoryNames(candidate).some((name) =>
+          productCategories.has(name),
+        ),
     )
     .sort(
       (first, second) =>
@@ -160,17 +161,5 @@ export function getSimilarProducts(products, product, limit = 4) {
         Number(first.brand === product.brand),
     )
     .slice(0, limit)
-}
-
-export function getProductCounts(db) {
-  const products = getStoreProducts(db)
-  return products.reduce(
-    (counts, product) => {
-      counts[product.cat] = (counts[product.cat] || 0) + 1
-      counts.All += 1
-      return counts
-    },
-    { All: 0 },
-  )
 }
 

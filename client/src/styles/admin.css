@@ -451,6 +451,55 @@
   text-align: center;
 }
 
+.bt-adm-section + .bt-adm-section {
+  margin-top: 26px;
+}
+
+.bt-adm-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.bt-adm-section-head h3 {
+  margin: 0;
+  color: var(--adm-ink);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.bt-adm-section-head p {
+  margin: 4px 0 0;
+  color: var(--adm-muted);
+  font-size: 11px;
+}
+
+.bt-adm-section-head > button {
+  margin-left: auto;
+}
+
+.bt-adm-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.bt-adm-chip {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--adm-line);
+  border-radius: 999px;
+  background: #f7f7f9;
+  padding: 2px 8px;
+  color: #5f606a;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
 .bt-adm-badge {
   display: inline-flex;
   align-items: center;
@@ -1116,6 +1165,15 @@
   background: rgba(7, 7, 10, 0.72);
   padding: 2px 5px;
   font-size: 7px;
+}
+
+.bt-adm-field small.bt-adm-images-error {
+  display: block;
+  margin-top: 5px;
+  color: var(--adm-red);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1.4;
 }
 
 .bt-adm-specs {

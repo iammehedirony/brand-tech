@@ -7,6 +7,7 @@ const AdminDashboard = lazy(() => import('../components/admin/AdminDashboard'))
 const AdminSection = lazy(() => import('../components/admin/AdminSection'))
 const AdminShell = lazy(() => import('../components/admin/AdminShell'))
 const AccountPage = lazy(() => import('../pages/AccountPage'))
+const BrandsPage = lazy(() => import('../pages/BrandsPage'))
 const CartPage = lazy(() => import('../pages/CartPage'))
 const CategoriesPage = lazy(() => import('../pages/CategoriesPage'))
 const CategoryPage = lazy(() => import('../pages/CategoryPage'))
@@ -32,6 +33,7 @@ export default function AppRouter() {
         <Route element={<StorefrontLayout />}>
           <Route index element={<HomePage />} />
           <Route path="p/:productId" element={<ProductPage />} />
+          <Route path="brands" element={<BrandsPage />} />
           <Route path="categories" element={<CategoriesPage />} />
           <Route path="c/:categorySlug" element={<CategoryPage />} />
           <Route path="search" element={<SearchPage />} />
