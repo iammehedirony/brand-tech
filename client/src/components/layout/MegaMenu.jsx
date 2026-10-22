@@ -7,10 +7,28 @@ function categoryLink(category, params = {}) {
   return `${categoryPath(category)}${query ? `?${query}` : ''}`
 }
 
-export default function MegaMenu({ category, products, left, onMouseEnter, onNavigate }) {
-  const categoryProducts = products.filter((product) =>
-    productCategoryNames(product).includes(category.name),
+function categoryNames(category) {
+  const names = new Set()
+  const queue = [category]
+
+  while (queue.length) {
+    const current = queue.shift()
+    if (!current?.name || names.has(current.name)) continue
+    names.add(current.name)
+    if (Array.isArray(current.children)) queue.push(...current.children)
+  }
+
+  return names
+}
+
+function productsInCategories(products, names) {
+  return products.filter((product) =>
+    productCategoryNames(product).some((name) => names.has(name)),
   )
+}
+
+export default function MegaMenu({ category, products, left, onMouseEnter, onNavigate }) {
+  const categoryProducts = productsInCategories(products, categoryNames(category))
   const brands = new Map()
 
   for (const product of categoryProducts) {
@@ -23,7 +41,9 @@ export default function MegaMenu({ category, products, left, onMouseEnter, onNav
         label: child.name,
         value: String(child.id),
         to: categoryPath(child),
-        count: child._count?.products ?? 0,
+        count:
+          child._count?.products ??
+          productsInCategories(products, categoryNames(child)).length,
       }))
     : [{ label: `All ${category.name}`, value: '' }]
 
@@ -50,10 +70,7 @@ export default function MegaMenu({ category, products, left, onMouseEnter, onNav
             <Link
               key={item.value || 'all'}
               className="bt-mega-link"
-              to={
-                item.to ||
-                categoryLink(category, item.value ? { part: item.value } : {})
-              }
+              to={item.to || categoryPath(category)}
               onClick={onNavigate}
             >
               {item.label}{' '}

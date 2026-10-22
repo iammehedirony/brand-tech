@@ -171,7 +171,6 @@ function productFormData(record, db) {
   formData.append('compareAtPrice', Number(record.old) > 0 ? String(Number(record.old)) : '')
   append('stock', Math.max(0, Number(record.stock) || 0))
   append('active', record.active !== false)
-  append('part', record.part || 'OTHER')
   append('warranty', record.warranty)
   formData.append('categoryIds', JSON.stringify(categoryIds))
   formData.append('primaryCategoryId', String(primaryCategoryId || ''))

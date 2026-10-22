@@ -1,15 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import Icon from '../components/ui/Icon'
-import ProductCard from '../components/catalog/ProductCard'
 import ProductGallery from '../components/catalog/ProductGallery'
 import {
   getComparingPrice,
   getDiscountPercent,
   getSellingPrice,
-  getSimilarProducts,
   getStockState,
-  getStoreProducts,
 } from '../lib/catalog'
 import { formatPrice } from '../lib/format'
 import { useCart } from '../hooks/useCart'
@@ -30,7 +27,6 @@ function ProductDetail({ product, db }) {
   const compareAt = getComparingPrice(product)
   const discount = getDiscountPercent(product)
   const stock = getStockState(product, settings.lowStock)
-  const similar = getSimilarProducts(getStoreProducts(db), product)
   const features = String(product.features || '')
     .split('\n')
     .map((line) => line.trim())
@@ -345,23 +341,6 @@ function ProductDetail({ product, db }) {
               <p>No specifications yet.</p>
             )}
           </div>
-        )}
-      </section>
-
-      <section className="bt-pdp-panel" id="psim">
-        <h2>Similar products</h2>
-        {similar.length ? (
-          <div className="bt-product-grid">
-            {similar.map((item) => (
-              <ProductCard
-                key={item.id}
-                product={item}
-                settings={settings}
-              />
-            ))}
-          </div>
-        ) : (
-          <p>No similar products yet.</p>
         )}
       </section>
     </div>

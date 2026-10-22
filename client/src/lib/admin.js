@@ -5,8 +5,6 @@ import {
   ORDER_STATUSES,
   PAYMENT_STATUSES,
 } from '../data/adminConstants'
-import { PRODUCT_PARTS } from '../data/productTaxonomy'
-
 export {
   ADMIN_NAV,
   ALL_PERMISSIONS,
@@ -121,6 +119,21 @@ export function getFields(section, db, record = null) {
   const tags = optionNames(db.tags)
 
   if (section === 'products') {
+    const categoryById = new Map(
+      categoryRows.map((category) => [Number(category.id), category]),
+    )
+    const componentOptions = categoryRows
+      .filter(
+        (category) =>
+          category.parentId !== null && category.parentId !== undefined,
+      )
+      .map((category) => {
+        const parent = categoryById.get(Number(category.parentId))
+        return {
+          value: category.id,
+          label: parent?.name ? `${parent.name} / ${category.name}` : category.name,
+        }
+      })
     return [
       {
         key: 'name',
@@ -153,26 +166,17 @@ export function getFields(section, db, record = null) {
       },
       {
         key: 'primaryCategoryId',
-        label: 'Primary category',
-        type: 'select',
-        options: categoryRows.map((category) => ({
-          value: category.id,
-          label: category.parentId ? `- ${category.name}` : category.name,
-        })),
-        required: true,
-        requiredMessage: 'Choose the primary category.',
-        hint: 'The primary category is used in breadcrumbs and legacy links.',
-      },
-      { key: 'brand', label: 'Brand', type: 'select', options: ['', ...brands] },
-      {
-        key: 'part',
         label: 'Component type',
         type: 'select',
-        options: PRODUCT_PARTS,
-        defaultValue: 'OTHER',
+        options: [
+          { value: '', label: 'Select a subcategory', disabled: true },
+          ...componentOptions,
+        ],
         required: true,
-        hint: 'Used for category and navigation filters.',
+        requiredMessage: 'Choose a component type.',
+        hint: 'Only subcategories are listed. Choosing one also links the product to this category.',
       },
+      { key: 'brand', label: 'Brand', type: 'select', options: ['', ...brands] },
       { key: 'price', label: 'Selling price (৳)', type: 'number', required: true },
       { key: 'old', label: 'Compare-at price (৳)', type: 'number', defaultValue: 0 },
       { key: 'stock', label: 'Stock quantity', type: 'number', required: true, defaultValue: 10 },

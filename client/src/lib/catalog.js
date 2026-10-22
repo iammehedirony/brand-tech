@@ -115,7 +115,7 @@ export function filterProducts(
       return false
     }
     if (brand && product.brand !== brand) return false
-    if (part && product.part !== part) return false
+    if (part && !productCategories.includes(part)) return false
     if (stockOnly && Number(product.stock) <= 0) return false
     if (!matchesProductQuery(product, query)) return false
 
@@ -139,27 +139,5 @@ export function sortProducts(products, sort) {
   else if (sort === 'az') sorted.sort((first, second) => first.name.localeCompare(second.name))
 
   return sorted
-}
-
-export function getSimilarProducts(products, product, limit = 4) {
-  if (!product) return []
-
-  const productCategories = new Set(productCategoryNames(product))
-
-  return products
-    .filter(
-      (candidate) =>
-        candidate.id !== product.id &&
-        candidate.active !== false &&
-        productCategoryNames(candidate).some((name) =>
-          productCategories.has(name),
-        ),
-    )
-    .sort(
-      (first, second) =>
-        Number(second.brand === product.brand) -
-        Number(first.brand === product.brand),
-    )
-    .slice(0, limit)
 }
 

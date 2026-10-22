@@ -338,6 +338,17 @@ export default function AdminForm({
         : field,
     )
   }, [section, db, record, subcategory])
+  const componentCategoryIds = new Set(
+    (db.categories || [])
+      .filter(
+        (category) =>
+          category &&
+          typeof category === 'object' &&
+          category.parentId !== null &&
+          category.parentId !== undefined,
+      )
+      .map((category) => Number(category.id)),
+  )
   const [values, setValues] = useState(() => {
     const base = defaultsFor(section, db)
     const next = { ...base, ...(record || {}) }
@@ -348,10 +359,18 @@ export default function AdminForm({
     }
     if (section === 'products') {
       next.categoryIds = Array.isArray(record?.categoryIds)
-        ? record.categoryIds
+        ? [...record.categoryIds]
         : (record?.categories || []).map((category) => category.id)
-      next.primaryCategoryId =
-        record?.primaryCategoryId || next.categoryIds[0] || ''
+      const currentPrimary = Number(record?.primaryCategoryId)
+      next.primaryCategoryId = componentCategoryIds.has(currentPrimary)
+        ? currentPrimary
+        : next.categoryIds.map(Number).find((id) => componentCategoryIds.has(id)) || ''
+      if (
+        next.primaryCategoryId &&
+        !next.categoryIds.map(Number).includes(Number(next.primaryCategoryId))
+      ) {
+        next.categoryIds.push(next.primaryCategoryId)
+      }
     }
     if (section === 'brands') {
       next.logo = record?.logo || record?.imageUrl || ''
@@ -380,13 +399,24 @@ export default function AdminForm({
 
   function update(key, value) {
     setValues((current) => {
+      if (section === 'products' && key === 'primaryCategoryId') {
+        const primaryCategoryId = value === '' ? '' : Number(value)
+        const categoryIds = Array.isArray(current.categoryIds)
+          ? current.categoryIds.map(Number)
+          : []
+        if (primaryCategoryId && !categoryIds.includes(primaryCategoryId)) {
+          categoryIds.push(primaryCategoryId)
+        }
+        return { ...current, categoryIds, primaryCategoryId }
+      }
       if (section === 'products' && key === 'categoryIds') {
         const categoryIds = Array.isArray(value) ? value.map(Number) : []
-        const primaryCategoryId = categoryIds.includes(
-          Number(current.primaryCategoryId),
-        )
-          ? current.primaryCategoryId
-          : categoryIds[0] || ''
+        const currentPrimary = Number(current.primaryCategoryId)
+        const primaryCategoryId =
+          categoryIds.includes(currentPrimary) &&
+          (!componentCategoryIds.size || componentCategoryIds.has(currentPrimary))
+            ? currentPrimary
+            : categoryIds.find((id) => componentCategoryIds.has(id)) || ''
         return { ...current, categoryIds, primaryCategoryId }
       }
       return { ...current, [key]: value }
@@ -541,17 +571,7 @@ export default function AdminForm({
     }
 
     if (field.type === 'select') {
-      let options = field.options || []
-      if (section === 'products' && field.key === 'primaryCategoryId') {
-        const selected = new Set(
-          (Array.isArray(values.categoryIds) ? values.categoryIds : []).map(
-            Number,
-          ),
-        )
-        options = options.filter((option) =>
-          selected.has(Number(option.value)),
-        )
-      }
+      const options = field.options || []
       return (
         <label className={`bt-adm-field${field.wide ? ' wide' : ''}`} key={field.key}>
           <span>

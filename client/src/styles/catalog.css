@@ -1922,104 +1922,79 @@ html[data-theme='light'] .bt-button.is-light {
 
 .bt-about {
   margin-top: 10px;
-  padding: 10px 0 34px;
-  background: linear-gradient(180deg, transparent, rgba(255, 106, 0, 0.045));
+  padding: 26px 0 42px;
 }
 
-.bt-about-panel {
-  overflow: hidden;
-  border: 1px solid var(--bt-border);
-  border-radius: 18px;
-  background: linear-gradient(145deg, var(--bt-glass-start), var(--bt-glass-end));
-  box-shadow: var(--bt-shadow-glass);
-}
-
-.bt-about-summary {
+.bt-about-head {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18px;
-  padding: 20px 24px;
-  cursor: pointer;
-  list-style: none;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 780px;
 }
 
-.bt-about-summary::-webkit-details-marker {
-  display: none;
+.bt-about-head .bt-eyebrow {
+  margin: 0;
 }
 
-.bt-about-summary-copy {
-  min-width: 0;
-}
-
-.bt-about-summary .bt-eyebrow {
-  margin-bottom: 6px;
-}
-
-.bt-about-title {
-  display: block;
+.bt-about-heading {
+  margin: 0;
   color: var(--bt-text);
-  font-size: 20px;
+  font-size: clamp(24px, 3vw, 32px);
   font-weight: 800;
-  line-height: 1.35;
-}
-
-.bt-about-chevron {
-  flex: none;
-  color: var(--bt-primary);
-  transition: transform 0.2s ease;
-}
-
-.bt-about-panel[open] .bt-about-chevron {
-  transform: rotate(180deg);
-}
-
-.bt-about-body {
-  padding: 0 24px 24px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
 }
 
 .bt-about-lede {
-  max-width: 980px;
-  margin: 0 0 22px;
-  color: var(--bt-text);
-  font-size: 14px;
+  max-width: 900px;
+  margin: 16px 0 30px;
+  color: var(--bt-muted);
+  font-size: 15px;
   line-height: 1.8;
 }
 
 .bt-about-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px 38px;
-  padding-top: 24px;
-  border-top: 1px solid var(--bt-border);
+  gap: 30px 52px;
 }
 
-.bt-about-grid article {
+.bt-about-item {
+  display: flex;
+  gap: 16px;
   min-width: 0;
 }
 
-.bt-about-grid h3 {
-  margin: 0 0 10px;
-  padding-left: 10px;
-  border-left: 3px solid var(--bt-primary);
+.bt-about-index {
+  flex: none;
+  width: 28px;
+  padding-top: 1px;
+  color: var(--bt-primary);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.bt-about-item h3 {
+  margin: 0 0 9px;
   color: var(--bt-text);
   font-size: 16px;
   font-weight: 700;
   line-height: 1.4;
 }
 
-.bt-about-grid p {
+.bt-about-item p {
   margin: 0;
   color: var(--bt-muted);
   font-size: 13px;
   line-height: 1.8;
 }
 
-.bt-about-grid p + p {
+.bt-about-item p + p {
   margin-top: 9px;
 }
 
-.bt-about-grid a {
+.bt-about-item a {
   color: var(--bt-text);
   font-weight: 600;
   text-decoration: underline;
@@ -2028,67 +2003,58 @@ html[data-theme='light'] .bt-button.is-light {
   transition: color 0.2s ease;
 }
 
-.bt-about-grid a:hover {
+.bt-about-item a:hover {
   color: var(--bt-primary);
 }
 
-.bt-about-note {
+.bt-about-closing {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  margin-top: 24px;
-  padding: 14px 16px;
-  border: 1px solid rgba(255, 106, 0, 0.28);
-  border-radius: 12px;
-  background: rgba(255, 106, 0, 0.06);
+  margin-top: 32px;
   color: var(--bt-muted);
 }
 
-.bt-about-note svg {
+.bt-about-closing svg {
   flex: none;
   margin-top: 1px;
   color: var(--bt-primary);
 }
 
-.bt-about-note p {
+.bt-about-closing p {
   margin: 0;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.7;
 }
 
 @media (max-width: 760px) {
   .bt-about {
-    padding-bottom: 24px;
-  }
-
-  .bt-about-summary {
-    padding: 16px 18px;
-  }
-
-  .bt-about-title {
-    font-size: 17px;
-  }
-
-  .bt-about-body {
-    padding: 0 18px 18px;
+    padding-bottom: 32px;
   }
 
   .bt-about-lede {
-    font-size: 13px;
+    margin-bottom: 24px;
+    font-size: 14px;
   }
 
   .bt-about-grid {
     grid-template-columns: 1fr;
-    gap: 21px;
-    padding-top: 20px;
+    gap: 24px;
   }
 
-  .bt-about-grid h3 {
+  .bt-about-item {
+    gap: 12px;
+  }
+
+  .bt-about-index {
+    width: 24px;
+  }
+
+  .bt-about-item h3 {
     font-size: 15px;
   }
 
-  .bt-about-note {
-    margin-top: 20px;
-    padding: 12px 14px;
+  .bt-about-closing {
+    margin-top: 26px;
   }
 }
