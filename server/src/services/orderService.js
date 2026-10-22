@@ -185,12 +185,25 @@ export async function cancelOrder(userId, id) {
   })
 }
 
+const adminOrderInclude = {
+  ...orderInclude,
+  user: {
+    select: { id: true, name: true, email: true, phone: true },
+  },
+}
+
 export async function adminListOrders() {
-  return prisma.order.findMany({ include: orderInclude, orderBy: { createdAt: 'desc' } })
+  return prisma.order.findMany({
+    include: adminOrderInclude,
+    orderBy: { createdAt: 'desc' },
+  })
 }
 
 export async function adminGetOrder(id) {
-  const order = await prisma.order.findUnique({ where: { id }, include: orderInclude })
+  const order = await prisma.order.findUnique({
+    where: { id },
+    include: adminOrderInclude,
+  })
   if (!order) throw new AppError('Order not found.', 404)
   return order
 }

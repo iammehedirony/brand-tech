@@ -10,22 +10,110 @@ function arrayOrEmpty(value) {
   return Array.isArray(value) ? value : []
 }
 
+const PAYMENT_LABELS = {
+  UNPAID: 'Unpaid',
+  AWAITING_VERIFICATION: 'Awaiting verification',
+  PAID: 'Paid',
+}
+
+const PAYMENT_METHOD_LABELS = {
+  COD: 'Cash on Delivery',
+  BKASH: 'bKash',
+  NAGAD: 'Nagad',
+  CARD: 'Card',
+}
+
+function titleCase(value) {
+  const text = String(value || '').toLowerCase()
+  return text ? text[0].toUpperCase() + text.slice(1) : text
+}
+
+export function normalizeAdminOrder(order) {
+  if (!order) return null
+  const shipping =
+    order.shipping && typeof order.shipping === 'object'
+      ? order.shipping
+      : order.address && typeof order.address === 'object'
+        ? order.address
+        : {}
+  const paymentStatus = PAYMENT_LABELS[order.paymentStatus] || order.paymentStatus
+  const paymentMethod =
+    PAYMENT_METHOD_LABELS[order.paymentMethod] || order.paymentMethod
+  return {
+    ...order,
+    date: order.createdAt || order.date,
+    customer: order.user?.name || shipping.name || 'Customer',
+    email: order.user?.email || shipping.email || '',
+    phone: order.user?.phone || shipping.phone || '',
+    status: titleCase(order.status),
+    payStatus: paymentStatus,
+    pay: {
+      method: paymentMethod,
+      methodRaw: order.paymentMethod,
+      status: paymentStatus,
+      trx: order.transactionRef || '',
+    },
+    sub: Number(order.subtotal) || 0,
+    delivery: Number(order.deliveryFee) || 0,
+    total: Number(order.total) || 0,
+    ship: shipping,
+    items: arrayOrEmpty(order.items).map((item) => ({
+      ...item,
+      price: Number(item.unitPrice) || 0,
+      quantity: Number(item.quantity) || 0,
+      lineTotal: (Number(item.unitPrice) || 0) * (Number(item.quantity) || 0),
+    })),
+  }
+}
+
 export async function listAdminProducts() {
   const payload = await data(api.get('/admin/products'))
   return arrayOrEmpty(payload?.products).map(normalizeProduct).filter(Boolean)
 }
 
-export const getAdminOrders = () => data(api.get('/admin/orders'))
-export const getAdminOrder = (id) => data(api.get(`/admin/orders/${id}`))
+export async function listAdminOrders() {
+  const payload = await data(api.get('/admin/orders'))
+  return arrayOrEmpty(payload?.orders).map(normalizeAdminOrder).filter(Boolean)
+}
+
+export async function getAdminOrders() {
+  return listAdminOrders()
+}
+
+export async function getAdminOrder(id) {
+  const payload = await data(api.get(`/admin/orders/${id}`))
+  return normalizeAdminOrder(payload?.order)
+}
+
 export const updateAdminOrderStatus = ({ id, status, note }) =>
   data(api.patch(`/admin/orders/${id}/status`, { status, note }))
 export const updateAdminPaymentStatus = ({ id, paymentStatus, note }) =>
   data(api.patch(`/admin/orders/${id}/payment-status`, { paymentStatus, note }))
 
-export const listAdminUsers = (params = {}) => data(api.get('/admin/users', { params }))
+export async function listAdminUsers(params = {}) {
+  const payload = await data(api.get('/admin/users', { params }))
+  return { users: arrayOrEmpty(payload?.users) }
+}
+
 export const getAdminUser = (id) => data(api.get(`/admin/users/${id}`))
+export const createAdminUser = (payload) => data(api.post('/admin/users', payload))
+export const updateAdminUser = ({ id, ...payload }) =>
+  data(api.patch(`/admin/users/${id}`, payload))
+export const deleteAdminUser = (id) => data(api.delete(`/admin/users/${id}`))
 export const updateAdminUserStatus = ({ id, active }) =>
   data(api.patch(`/admin/users/${id}/status`, { active }))
+
+export async function listAdminTags() {
+  const payload = await data(api.get('/admin/tags'))
+  return arrayOrEmpty(payload?.tags)
+}
+
+export const createAdminTag = (payload) => data(api.post('/admin/tags', payload))
+export const updateAdminTag = ({ id, ...payload }) =>
+  data(api.patch(`/admin/tags/${id}`, payload))
+export const deleteAdminTag = (id) => data(api.delete(`/admin/tags/${id}`))
+export const updateAdminTagStatus = ({ id, active }) =>
+  data(api.patch(`/admin/tags/${id}/status`, { active }))
 
 function toFormData(payload) {
   const formData = new FormData()

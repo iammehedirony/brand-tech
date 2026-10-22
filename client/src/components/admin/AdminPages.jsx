@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useOutletContext } from 'react-router-dom'
 import { useCatalogQuery } from '../../hooks/queries/useCatalogQuery'
+import { useAdminOrders } from '../../hooks/queries/useAdminResources'
 import {
   updateAdminPaymentStatus,
   updateAdminProduct,
@@ -171,12 +172,13 @@ export function AdminInventory() {
 
 export function AdminPayments() {
   const { db } = useCatalogQuery()
+  const adminOrders = useAdminOrders()
   const { notify } = useOutletContext()
   const queryClient = useQueryClient()
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('all')
   const settings = db.settings || {}
-  const orders = db.orders || []
+  const orders = adminOrders.data || []
 
   const rows = orders
     .filter((order) => filter === 'all' || order.payStatus === filter)
@@ -198,6 +200,7 @@ export function AdminPayments() {
     try {
       await updateAdminPaymentStatus({ id: order.id, paymentStatus })
       await queryClient.invalidateQueries({ queryKey: queryKeys.admin.orders })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.admin.order(order.id) })
       notify(`Order #${order.id} marked ${payStatus.toLowerCase()}.`)
     } catch (error) {
       notify(error.apiError?.message || error.message)

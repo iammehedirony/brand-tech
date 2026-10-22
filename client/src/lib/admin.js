@@ -56,6 +56,12 @@ export function sortRows(rows, section) {
     return source.sort((first, second) => number(second.id) - number(first.id))
   }
 
+  if (section === 'tags') {
+    return source.sort((first, second) =>
+      String(first.name || '').localeCompare(String(second.name || '')),
+    )
+  }
+
   return source.sort((first, second) => {
     const firstOrder =
       first.sortOrder === undefined
@@ -116,7 +122,14 @@ export function getFields(section, db, record = null) {
     (brand) => typeof brand === 'object' && brand,
   )
   const brands = optionNames(db.brands)
-  const tags = optionNames(db.tags)
+  const tags = optionNames(
+    (db.tags || []).filter(
+      (tag) =>
+        typeof tag === 'object' &&
+        tag &&
+        (tag.active !== false || tag.name === record?.tag),
+    ),
+  )
 
   if (section === 'products') {
     const categoryById = new Map(
@@ -188,7 +201,13 @@ export function getFields(section, db, record = null) {
       { key: 'stock', label: 'Stock quantity', type: 'number', required: true, defaultValue: 10 },
       { key: 'code', label: 'Product code / SKU', placeholder: 'BT-...' },
       { key: 'warranty', label: 'Warranty', placeholder: 'e.g. 3 years' },
-      { key: 'tag', label: 'Badge', type: 'select', options: ['', ...tags] },
+      {
+        key: 'tag',
+        label: 'Product badge',
+        type: 'select',
+        options: ['', ...tags],
+        hint: 'Badges (tags) are managed under Catalog > Tags.',
+      },
       { key: 'active', label: 'Live on the storefront', type: 'checkbox', defaultValue: true },
       { key: 'desc', label: 'Description', type: 'textarea', wide: true },
       {
@@ -283,7 +302,16 @@ export function getFields(section, db, record = null) {
   }
 
   if (section === 'tags') {
-    return [{ key: 'name', label: 'Tag name', required: true }]
+    return [
+      {
+        key: 'name',
+        label: 'Tag name',
+        required: true,
+        placeholder: 'e.g. New arrival',
+        hint: 'Shown as the badge on product cards.',
+      },
+      { key: 'active', label: 'Show on the storefront', type: 'checkbox', defaultValue: true },
+    ]
   }
 
   if (section === 'orders') {

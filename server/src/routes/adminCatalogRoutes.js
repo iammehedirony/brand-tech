@@ -6,6 +6,7 @@ import {
   uploadSingleImage,
 } from '../middlewares/uploadMiddleware.js'
 import * as controller from '../controllers/adminCatalogController.js'
+import * as tagController from '../controllers/adminTagController.js'
 import { validateRequest } from '../utils/validateRequest.js'
 import {
   brandCreateSchema,
@@ -14,6 +15,8 @@ import {
   productIdSchema,
   productUpdateSchema,
   statusSchema,
+  tagCreateSchema,
+  tagUpdateSchema,
   taxonomyCreateSchema,
   taxonomyUpdateSchema,
 } from '../validation/catalogSchemas.js'
@@ -67,5 +70,19 @@ router.patch(
   controller.brandAdmin.update,
 )
 router.delete('/brands/:id', validateRequest({ params: productIdSchema }), controller.brandAdmin.remove)
+
+router.get('/tags', tagController.listTags)
+router.post('/tags', validateRequest({ body: tagCreateSchema }), tagController.createTag)
+router.patch(
+  '/tags/:id/status',
+  validateRequest({ params: productIdSchema, body: statusSchema }),
+  tagController.updateTagStatus,
+)
+router.patch(
+  '/tags/:id',
+  validateRequest({ params: productIdSchema, body: tagUpdateSchema }),
+  tagController.updateTag,
+)
+router.delete('/tags/:id', validateRequest({ params: productIdSchema }), tagController.deleteTag)
 
 export default router

@@ -32,6 +32,7 @@ export const queryKeys = {
   },
   admin: {
     products: ['admin', 'products'],
+    tags: ['admin', 'tags'],
     orders: ['admin', 'orders'],
     order: (id) => ['admin', 'orders', id],
     usersRoot: ['admin', 'users'],

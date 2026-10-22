@@ -4,6 +4,7 @@ import {
   getAdminOrder,
   getAdminOrders,
   listAdminProducts,
+  listAdminTags,
   listAdminUsers,
   updateAdminOrderStatus,
   updateAdminPaymentStatus,
@@ -15,6 +16,15 @@ export function useAdminProducts(enabled = true) {
   return useQuery({
     queryKey: queryKeys.admin.products,
     queryFn: listAdminProducts,
+    enabled,
+    retry: false,
+  })
+}
+
+export function useAdminTags(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.admin.tags,
+    queryFn: listAdminTags,
     enabled,
     retry: false,
   })
@@ -51,6 +61,7 @@ export function useAdminMutations() {
   const queryClient = useQueryClient()
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: queryKeys.admin.products })
+    queryClient.invalidateQueries({ queryKey: queryKeys.admin.tags })
     queryClient.invalidateQueries({ queryKey: queryKeys.admin.orders })
     queryClient.invalidateQueries({ queryKey: queryKeys.admin.usersRoot })
     queryClient.invalidateQueries({ queryKey: queryKeys.products.all })

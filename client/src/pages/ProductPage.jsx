@@ -149,6 +149,11 @@ function ProductDetail({ product, db }) {
                 Regular price: <b>{formatPrice(compareAt, settings.currency)}</b>
               </span>
             ) : null}
+            {product.tag ? (
+              <span>
+                Badge: <b>{product.tag}</b>
+              </span>
+            ) : null}
             <span>
               Status: <b>{stock.label}</b>
             </span>

@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../../hooks/queries/useAuth'
 import { useAuthMutations } from '../../hooks/mutations/useAuthMutations'
 import { useCatalogQuery } from '../../hooks/queries/useCatalogQuery'
+import { useAdminOrders } from '../../hooks/queries/useAdminResources'
 import {
   ADMIN_NAV,
   canAccess,
@@ -155,12 +156,6 @@ export default function AdminShell() {
   const { signOut } = useAuthMutations()
   const { currentUser, isLoading } = useAuth()
   const { db } = useCatalogQuery()
-  const location = useLocation()
-  const [navOpen, setNavOpen] = useState(false)
-  const [toast, setToast] = useState('')
-  const timer = useRef(null)
-
-  const section = location.pathname.split('/')[2] || 'dashboard'
   const staff = isStaff(currentUser)
   const adminAuthorized = Boolean(
     currentUser &&
@@ -168,6 +163,13 @@ export default function AdminShell() {
         currentUser.role === 'admin' ||
         Number(currentUser.id) === 1),
   )
+  const adminOrders = useAdminOrders(adminAuthorized)
+  const location = useLocation()
+  const [navOpen, setNavOpen] = useState(false)
+  const [toast, setToast] = useState('')
+  const timer = useRef(null)
+
+  const section = location.pathname.split('/')[2] || 'dashboard'
   const allowed = adminAuthorized && canAccess(currentUser, section)
   const firstAllowed =
     adminAuthorized &&
@@ -304,7 +306,7 @@ export default function AdminShell() {
           <h1>
             {currentInfo}
             <small>
-              {db.orders?.length || 0} orders · {db.products?.length || 0} products ·{' '}
+              {adminOrders.data?.length || 0} orders � {db.products?.length || 0} products �{' '}
               {permissionsFor(currentUser).length} modules
             </small>
           </h1>

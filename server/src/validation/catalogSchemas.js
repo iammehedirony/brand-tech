@@ -152,6 +152,23 @@ export const productUpdateSchema = z
 
 export const statusSchema = z.object({ active: formBoolean })
 
+const tagName = z.string().trim().min(1).max(60)
+
+export const tagCreateSchema = z.object({
+  name: tagName,
+  active: formBoolean.optional().default(true),
+})
+
+export const tagUpdateSchema = z
+  .object({
+    name: tagName.optional(),
+    active: formBoolean.optional(),
+  })
+  .refine(
+    (value) => Object.keys(value).length > 0,
+    'At least one field is required.',
+  )
+
 const taxonomyFields = {
   name: z.string().trim().min(2).max(100),
   slug: z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),

@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../hooks/queries/useAuth'
 import { useCatalogQuery } from '../../hooks/queries/useCatalogQuery'
+import { useAdminOrders, useAdminUsers } from '../../hooks/queries/useAdminResources'
 import { canAccess, money } from '../../lib/admin'
 import Icon from '../ui/Icon'
 
@@ -18,11 +19,13 @@ function badge(status) {
 
 export default function AdminDashboard() {
   const { db } = useCatalogQuery()
+  const adminOrders = useAdminOrders()
+  const adminUsers = useAdminUsers({ role: 'CUSTOMER', limit: 100 })
   const { currentUser } = useAuth()
   const settings = db.settings || {}
-  const orders = db.orders || []
+  const orders = adminOrders.data || []
   const products = db.products || []
-  const customers = (db.users || []).filter((user) => user.role === 'customer')
+  const customers = adminUsers.data?.users || []
   const activeOrders = orders.filter((order) => order.status !== 'Cancelled')
   const revenue = activeOrders.reduce((sum, order) => sum + Number(order.total || 0), 0)
   const pending = orders.filter((order) => order.status === 'Pending').length

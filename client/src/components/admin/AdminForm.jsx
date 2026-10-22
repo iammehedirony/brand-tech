@@ -5,7 +5,6 @@ import {
   getFields,
   imageToDataUrl,
   money,
-  prepareUserRecord,
   printInvoice,
   validateRecord,
 } from '../../lib/admin'
@@ -500,19 +499,11 @@ export default function AdminForm({
     }
 
     const cleaned = cleanRecord(section, fields, values)
-    if (section === 'customers') cleaned.role = 'customer'
+    if (section === 'customers') cleaned.password = values.password || ''
 
     setBusy(true)
     try {
-      if (section === 'customers') {
-        const prepared = await prepareUserRecord(
-          { ...cleaned, password: values.password },
-          record,
-        )
-        await onSave(prepared, imageFiles, record?.id)
-      } else {
-        await onSave(cleaned, imageFiles, record?.id)
-      }
+      await onSave(cleaned, imageFiles, record?.id)
     } catch (err) {
       setError(err.message || 'Could not save this record.')
     } finally {

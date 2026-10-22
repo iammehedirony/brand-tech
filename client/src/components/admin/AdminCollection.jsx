@@ -1,7 +1,12 @@
 import { useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { useAdminProducts } from '../../hooks/queries/useAdminResources'
+import {
+  useAdminOrders,
+  useAdminProducts,
+  useAdminTags,
+  useAdminUsers,
+} from '../../hooks/queries/useAdminResources'
 import { useCatalogQuery } from '../../hooks/queries/useCatalogQuery'
 import {
   getFields,
@@ -18,10 +23,14 @@ import {
   createAdminBrand,
   createAdminCategory,
   createAdminProduct,
+  createAdminTag,
+  createAdminUser,
   deleteAdminBanner,
   deleteAdminBrand,
   deleteAdminCategory,
   deleteAdminProduct,
+  deleteAdminTag,
+  deleteAdminUser,
   updateAdminBanner,
   updateAdminBrand,
   updateAdminCategory,
@@ -29,6 +38,10 @@ import {
   updateAdminPaymentStatus,
   updateAdminProduct,
   updateAdminProductStatus,
+  updateAdminTag,
+  updateAdminTagStatus,
+  updateAdminUser,
+  updateAdminUserStatus,
 } from '../../lib/services/adminService'
 import { queryKeys } from '../../lib/query/queryKeys'
 
@@ -49,8 +62,10 @@ const backendSections = new Set([
   'products',
   'categories',
   'brands',
+  'tags',
   'banners',
   'orders',
+  'customers',
 ])
 
 function slugify(value) {
@@ -191,8 +206,21 @@ function collectionFor(section) {
 
 function rowsFor(section, db) {
   const rows = db[collectionFor(section)] || []
-  if (section === 'customers') return rows.filter((user) => user.role === 'customer')
+  if (section === 'customers') {
+    return rows.filter((user) =>
+      ['customer', 'CUSTOMER'].includes(user.role),
+    )
+  }
   return rows
+}
+
+function ordersForCustomer(db, row) {
+  const email = String(row.email || '').toLowerCase()
+  return (db.orders || []).filter(
+    (order) =>
+      Number(order.userId) === Number(row.id) ||
+      (email && String(order.email || '').toLowerCase() === email),
+  )
 }
 
 function activeBadge(value) {
@@ -240,6 +268,11 @@ function columnsFor(section, db, settings) {
           productCategoryNames(row).join(', ') || '-',
       },
       { label: 'Brand', render: (row) => row.brand || '-' },
+      {
+        label: 'Badge',
+        render: (row) =>
+          row.tag ? <span className="bt-adm-badge b">{row.tag}</span> : '-',
+      },
       { label: 'Price', render: (row) => money(row.price, settings) },
       {
         label: 'Stock',
@@ -303,14 +336,14 @@ function columnsFor(section, db, settings) {
       { label: 'Phone', render: (row) => row.phone || '-' },
       {
         label: 'Orders',
-        render: (row) => (db.orders || []).filter((order) => order.email === row.email).length,
+        render: (row) => ordersForCustomer(db, row).length,
       },
       {
         label: 'Spent',
         render: (row) =>
           money(
-            (db.orders || [])
-              .filter((order) => order.email === row.email && order.status !== 'Cancelled')
+            ordersForCustomer(db, row)
+              .filter((order) => order.status !== 'Cancelled')
               .reduce((sum, order) => sum + Number(order.total || 0), 0),
             settings,
           ),
@@ -372,11 +405,24 @@ function columnsFor(section, db, settings) {
 
   if (section === 'tags') {
     return [
-      { label: 'Tag', render: (row) => <span className="main">{row.name}</span> },
+      {
+        label: 'Tag',
+        render: (row) => (
+          <>
+            <span className="main">{row.name}</span>
+            <span className="sub">/{row.slug}</span>
+          </>
+        ),
+      },
+      {
+        label: 'Preview',
+        render: (row) => <span className="bt-adm-badge b">{row.name}</span>,
+      },
       {
         label: 'Products',
-        render: (row) => (db.products || []).filter((product) => product.tag === row.name).length,
+        render: (row) => row._count?.products ?? 0,
       },
+      { label: 'Status', render: (row) => activeBadge(row.active) },
     ]
   }
 
@@ -469,11 +515,38 @@ function categorySubColumns(categories) {
 
 export default function AdminCollection({ section }) {
   const { db } = useCatalogQuery()
-  const adminProducts = useAdminProducts()
-  const viewDb = useMemo(
-    () => (adminProducts.data ? { ...db, products: adminProducts.data } : db),
-    [db, adminProducts.data],
-  )
+  const needsOrders = section === 'orders' || section === 'customers'
+  const adminProducts = useAdminProducts(section === 'products')
+  const adminTags = useAdminTags(section === 'tags' || section === 'products')
+  const adminOrders = useAdminOrders(needsOrders)
+  const adminUsers = useAdminUsers({ role: 'CUSTOMER', limit: 100 }, section === 'customers')
+  const viewDb = useMemo(() => {
+    let next = db
+    if (section === 'products' && adminProducts.data) {
+      next = { ...next, products: adminProducts.data }
+    }
+    if (
+      (section === 'tags' || section === 'products') &&
+      adminTags.data
+    ) {
+      next = { ...next, tags: adminTags.data }
+    }
+    if (needsOrders && adminOrders.data) {
+      next = { ...next, orders: adminOrders.data }
+    }
+    if (section === 'customers' && adminUsers.data?.users) {
+      next = { ...next, users: adminUsers.data.users }
+    }
+    return next
+  }, [
+    db,
+    section,
+    needsOrders,
+    adminProducts.data,
+    adminTags.data,
+    adminOrders.data,
+    adminUsers.data,
+  ])
   const { notify } = useOutletContext()
   const queryClient = useQueryClient()
   const [query, setQuery] = useState('')
@@ -532,7 +605,7 @@ export default function AdminCollection({ section }) {
   async function saveRecord(record, files = {}) {
     const email = String(record.email || '').trim().toLowerCase()
     if (collectionFor(section) === 'users' && email) {
-      const duplicate = (db.users || []).some(
+      const duplicate = (viewDb.users || []).some(
         (user) =>
           String(user.email || '').trim().toLowerCase() === email &&
           Number(user.id) !== Number(record.id),
@@ -541,7 +614,17 @@ export default function AdminCollection({ section }) {
     }
 
     if (backendSections.has(section)) {
-      if (section === 'products') {
+      if (section === 'customers') {
+        const payload = {
+          name: record.name,
+          email: record.email,
+          phone: record.phone || null,
+          active: record.active !== false,
+        }
+        if (record.password) payload.password = record.password
+        if (record.id) await updateAdminUser({ id: record.id, ...payload })
+        else await createAdminUser(payload)
+      } else if (section === 'products') {
         const formData = productFormData(record, viewDb)
         if (record.id) await updateAdminProduct({ id: record.id, formData })
         else await createAdminProduct(formData)
@@ -555,6 +638,13 @@ export default function AdminCollection({ section }) {
         } else {
           await createAdminBrand(formData)
         }
+      } else if (section === 'tags') {
+        const payload = {
+          name: record.name,
+          active: record.active !== false,
+        }
+        if (record.id) await updateAdminTag({ id: record.id, ...payload })
+        else await createAdminTag(payload)
       } else if (section === 'banners') {
         const payload = {
           title: record.title,
@@ -595,7 +685,9 @@ export default function AdminCollection({ section }) {
       }
       await queryClient.invalidateQueries({ queryKey: queryKeys.catalog.snapshot })
       await queryClient.invalidateQueries({ queryKey: queryKeys.admin.products })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.admin.tags })
       await queryClient.invalidateQueries({ queryKey: queryKeys.admin.orders })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.admin.usersRoot })
       closeForm()
       notify(`${singular.charAt(0).toUpperCase()}${singular.slice(1)} saved on the server.`)
       return
@@ -614,11 +706,15 @@ export default function AdminCollection({ section }) {
       if (section === 'products') await deleteAdminProduct(row.id)
       else if (section === 'categories') await deleteAdminCategory(row.id)
       else if (section === 'brands') await deleteAdminBrand(row.id)
+      else if (section === 'tags') await deleteAdminTag(row.id)
       else if (section === 'banners') await deleteAdminBanner(row.id)
+      else if (section === 'customers') await deleteAdminUser(row.id)
       else throw new Error(`Deleting ${singular} is not supported by the backend.`)
 
       await queryClient.invalidateQueries({ queryKey: queryKeys.catalog.snapshot })
       await queryClient.invalidateQueries({ queryKey: queryKeys.admin.products })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.admin.tags })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.admin.usersRoot })
       notify(`${name} deleted on the server.`)
     } catch (error) {
       notify(error.apiError?.message || error.message)
@@ -640,10 +736,22 @@ export default function AdminCollection({ section }) {
       else if (section === 'banners') await updateAdminBanner({ id: row.id, active: row.active === false })
       else if (section === 'categories') await updateAdminCategory({ id: row.id, active: row.active === false })
       else if (section === 'brands') await updateAdminBrand({ id: row.id, active: row.active === false })
+      else if (section === 'tags') await updateAdminTagStatus({ id: row.id, active: row.active === false })
+      else if (section === 'customers') await updateAdminUserStatus({ id: row.id, active: row.active === false })
       else throw new Error(`Publishing ${singular} is not supported by the backend.`)
       await queryClient.invalidateQueries({ queryKey: queryKeys.catalog.snapshot })
       await queryClient.invalidateQueries({ queryKey: queryKeys.admin.products })
-        notify(row.active === false ? 'Published on the storefront.' : 'Hidden from the storefront.')
+      await queryClient.invalidateQueries({ queryKey: queryKeys.admin.tags })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.admin.usersRoot })
+        notify(
+          section === 'customers'
+            ? row.active === false
+              ? 'Customer activated.'
+              : 'Customer deactivated.'
+            : row.active === false
+              ? 'Published on the storefront.'
+              : 'Hidden from the storefront.',
+        )
         return
       }
       throw new Error(`The ${singular} editor is not connected to a backend endpoint yet.`)

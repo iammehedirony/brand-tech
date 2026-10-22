@@ -53,7 +53,10 @@ function serializeProduct(product) {
     .map(({ category, isPrimary }) => ({ ...category, isPrimary }))
   return {
     ...data,
-    tags: product.tags?.map(({ tag }) => tag) || [],
+    tags:
+      product.tags
+        ?.map(({ tag }) => tag)
+        .filter((tag) => tag.active !== false) || [],
     categories,
   }
 }
