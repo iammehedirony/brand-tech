@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import ProductVisual from '../components/catalog/ProductVisual'
 import Icon from '../components/ui/Icon'
@@ -81,35 +81,48 @@ export default function CheckoutPage() {
       }
     : { sub: subtotal, delivery: 0, total: subtotal, free: true, deliveryKnown: true }
 
+  const { mutate: requestPreview } = previewMutation
+  const cartItemsKey = cartLines
+    .map((line) => `${line.id || line.productId}:${Number(line.quantity)}`)
+    .join('|')
+  const previewItems = useMemo(
+    () =>
+      cartItemsKey
+        ? cartItemsKey.split('|').map((entry) => {
+            const [productId, quantity] = entry.split(':')
+            return { productId: Number(productId), quantity: Number(quantity) }
+          })
+        : [],
+    [cartItemsKey],
+  )
+
   useEffect(() => {
-    if (!currentUser || !cartLines.length) return
+    if (!currentUser || !previewItems.length) return
     let active = true
-    const payload = {
-      items: cartLines.map((line) => ({
-        productId: Number(line.id || line.productId),
-        quantity: Number(line.quantity),
-      })),
-    }
+    const payload = { items: previewItems }
     if (savedId) payload.shipping = { addressId: Number(savedId) }
-    previewMutation.mutateAsync(payload).then((result) => {
-      if (active) {
+    requestPreview(payload, {
+      onSuccess: (result) => {
+        if (!active) return
         const bkash = (result.paymentMethods || []).find(
           (method) => String(method.id).toUpperCase() === 'BKASH',
         )
         setServerPricing(result.pricing)
         setBkashNumber(bkash?.accountNumber || '')
         setPreviewError('')
-      }
-    }).catch((previewRequestError) => {
-      if (active) {
+      },
+      onError: (previewRequestError) => {
+        if (!active) return
         setServerPricing(null)
-        setPreviewError(previewRequestError.apiError?.message || previewRequestError.message)
-      }
+        setPreviewError(
+          previewRequestError.apiError?.message || previewRequestError.message,
+        )
+      },
     })
     return () => {
       active = false
     }
-  }, [cartLines, currentUser, previewMutation, savedId])
+  }, [currentUser, previewItems, savedId, requestPreview])
 
   if (!cartLines.length) {
     return (

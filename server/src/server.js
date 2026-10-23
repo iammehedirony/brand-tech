@@ -28,10 +28,6 @@ async function start() {
       `BrandTech server listening on http://localhost:${env.port} (${env.nodeEnv})`,
     )
   })
-
-  server.requestTimeout = 30_000
-  server.headersTimeout = 35_000
-  server.keepAliveTimeout = 5_000
 }
 
 function shutdown(signal) {
