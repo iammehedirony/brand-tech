@@ -32,6 +32,9 @@ function serializeProduct(product) {
   const { categoryLinks = [], ...data } = product
   return {
     ...data,
+    flashSaleActive:
+      product.flashSale === true &&
+      (!product.flashSaleEndsAt || product.flashSaleEndsAt > new Date()),
     tags: product.tags?.map(({ tag }) => tag) || [],
     categories: categoryLinks
       .slice()

@@ -209,6 +209,19 @@ export function getFields(section, db, record = null) {
         hint: 'Badges (tags) are managed under Catalog > Tags.',
       },
       { key: 'active', label: 'Live on the storefront', type: 'checkbox', defaultValue: true },
+      {
+        key: 'flashSale',
+        label: 'Show in Flash Sale',
+        type: 'checkbox',
+        defaultValue: false,
+        hint: 'Adds this product to the Flash Sale section on the homepage.',
+      },
+      {
+        key: 'flashSaleEndsAt',
+        label: 'Flash sale ends at',
+        type: 'datetime-local',
+        hint: 'Leave empty to end today at midnight. After this time the product automatically returns to featured products.',
+      },
       { key: 'desc', label: 'Description', type: 'textarea', wide: true },
       {
         key: 'features',

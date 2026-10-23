@@ -37,6 +37,7 @@ export default function ProductExplorer({
   syncKey = '',
   onFiltersChange,
   showCategoryChips = true,
+  showFilters = true,
   rootCategoriesOnly = false,
   emptyMessage = 'Try a different category or clear the filters.',
   serverMode = false,
@@ -315,28 +316,30 @@ export default function ProductExplorer({
         ) : null}
       </div>
 
-      <button
-        type="button"
-        className="bt-filter-trigger"
-        onClick={() => setFiltersOpen(true)}
-        aria-expanded={filtersOpen}
-        aria-controls="catalog-filters"
-      >
-        <Icon name="filter" size={17} />
-        Filters
-        {activeFilters ? <span className="bt-filter-dot" /> : null}
-      </button>
-
-      <div
-        id="catalog-filters"
-        className={`bt-filter-bar ${filtersOpen ? 'is-open' : ''}`}
-      >
-        <div className="bt-filter-mobile-head">
-          <b>Filters</b>
-          <button type="button" onClick={() => setFiltersOpen(false)}>
-            Show results ({serverMode ? Number(pagination?.total) || 0 : sorted.length})
+      {showFilters ? (
+        <>
+          <button
+            type="button"
+            className="bt-filter-trigger"
+            onClick={() => setFiltersOpen(true)}
+            aria-expanded={filtersOpen}
+            aria-controls="catalog-filters"
+          >
+            <Icon name="filter" size={17} />
+            Filters
+            {activeFilters ? <span className="bt-filter-dot" /> : null}
           </button>
-        </div>
+
+          <div
+            id="catalog-filters"
+            className={`bt-filter-bar ${filtersOpen ? 'is-open' : ''}`}
+          >
+            <div className="bt-filter-mobile-head">
+              <b>Filters</b>
+              <button type="button" onClick={() => setFiltersOpen(false)}>
+                Show results ({serverMode ? Number(pagination?.total) || 0 : sorted.length})
+              </button>
+            </div>
 
         <input
           type="number"
@@ -444,6 +447,8 @@ export default function ProductExplorer({
             : 'products'}
         </span>
       </div>
+        </>
+      ) : null}
 
       {visibleProducts.length ? (
         <div className="bt-product-grid">

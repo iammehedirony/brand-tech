@@ -76,6 +76,19 @@ function slugify(value) {
     .replace(/^-+|-+$/g, '') || `item-${Date.now()}`
 }
 
+function endOfTodayLocal() {
+  const end = new Date()
+  end.setHours(23, 59, 0, 0)
+  const pad = (part) => String(part).padStart(2, '0')
+  return `${end.getFullYear()}-${pad(end.getMonth() + 1)}-${pad(end.getDate())}T${pad(end.getHours())}:${pad(end.getMinutes())}`
+}
+
+function isFutureDateTime(value) {
+  if (!value) return false
+  const time = new Date(value).getTime()
+  return Number.isFinite(time) && time > Date.now()
+}
+
 const REMOTE_IMAGE = /^https?:\/\//i
 const NEW_IMAGE_SLOT = '__new__'
 
@@ -186,6 +199,13 @@ function productFormData(record, db) {
   formData.append('compareAtPrice', Number(record.old) > 0 ? String(Number(record.old)) : '')
   append('stock', Math.max(0, Number(record.stock) || 0))
   append('active', record.active !== false)
+  formData.append('flashSale', String(record.flashSale === true))
+  formData.append(
+    'flashSaleEndsAt',
+    record.flashSale === true
+      ? record.flashSaleEndsAt || endOfTodayLocal()
+      : '',
+  )
   append('warranty', record.warranty)
   formData.append('categoryIds', JSON.stringify(categoryIds))
   formData.append('primaryCategoryId', String(primaryCategoryId || ''))
@@ -281,6 +301,17 @@ function columnsFor(section, db, settings) {
             {Number(row.stock) || 0}
           </span>
         ),
+      },
+      {
+        label: 'Flash',
+        render: (row) =>
+          row.flashSaleActive ? (
+            <span className="bt-adm-badge o">Flash sale</span>
+          ) : row.flashSale ? (
+            <span className="bt-adm-badge r">Ended</span>
+          ) : (
+            '-'
+          ),
       },
       { label: 'Status', render: (row) => activeBadge(row.active) },
     ]
@@ -728,6 +759,29 @@ export default function AdminCollection({ section }) {
     if (!deleting) setDeleteTarget(null)
   }
 
+  async function toggleFlash(row) {
+    const next = row.flashSaleActive !== true
+    const endsAt = isFutureDateTime(row.flashSaleEndsAt)
+      ? row.flashSaleEndsAt
+      : endOfTodayLocal()
+    try {
+      await updateAdminProduct({
+        id: row.id,
+        flashSale: next,
+        ...(next ? { flashSaleEndsAt: endsAt } : {}),
+      })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.catalog.snapshot })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.admin.products })
+      notify(
+        next
+          ? 'Product added to the homepage Flash Sale. Edit it to extend the end time.'
+          : 'Product moved back to featured products.',
+      )
+    } catch (error) {
+      notify(error.apiError?.message || error.message)
+    }
+  }
+
   async function toggleActive(row) {
     if (section === 'orders') return
     try {
@@ -765,6 +819,20 @@ export default function AdminCollection({ section }) {
   function renderActions(row) {
     return (
       <td className="actions">
+        {section === 'products' ? (
+          <button
+            className={`bt-adm-btn sm ${row.flashSaleActive ? '' : 'lt'}`}
+            type="button"
+            onClick={() => toggleFlash(row)}
+            title={
+              row.flashSaleActive
+                ? 'Remove from Flash Sale'
+                : 'Add to Flash Sale (ends today)'
+            }
+          >
+            <Icon name="bolt" size={12} />
+          </button>
+        ) : null}
         {canToggle ? (
           <button
             className="bt-adm-btn sm lt"

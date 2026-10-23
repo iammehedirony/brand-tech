@@ -351,6 +351,7 @@ const ICONS = {
       <path d="m19 15 .7 2.1 2.1.7-2.1.7L19 21l-.7-2.5-2.1-.7 2.1-.7z" />
     </>
   ),
+  bolt: <path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z" />,
 }
 
 export default function Icon({

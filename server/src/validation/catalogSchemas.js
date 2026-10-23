@@ -46,6 +46,20 @@ const optionalNumber = z.preprocess(
   z.union([z.coerce.number().nonnegative(), z.null()]).optional(),
 )
 
+const optionalDateTime = z.preprocess(
+  (value) => (value === '' || value === null ? null : value),
+  z.union([z.null(), z.coerce.date()]),
+).optional()
+
+const flashSaleWindow = (value) =>
+  value.flashSale !== true ||
+  (value.flashSaleEndsAt !== undefined && value.flashSaleEndsAt !== null)
+
+const flashSaleWindowIssue = {
+  message: 'Choose when the flash sale ends.',
+  path: ['flashSaleEndsAt'],
+}
+
 const productImageSchema = z.object({
   url: z.string().url(),
   altText: optionalText(255),
@@ -73,6 +87,8 @@ const productFields = {
   compareAtPrice: optionalNumber,
   stock: z.coerce.number().int().nonnegative(),
   active: formBoolean,
+  flashSale: formBoolean,
+  flashSaleEndsAt: optionalDateTime,
   part: productPart,
   warranty: optionalText(255),
   categoryIds: formJson(
@@ -114,6 +130,7 @@ export const productCreateSchema = z
   .extend({
     stock: productFields.stock.default(0),
     active: productFields.active.default(true),
+    flashSale: productFields.flashSale.default(false),
     part: productFields.part.default('OTHER'),
     images: productFields.images.default([]),
     tagIds: productFields.tagIds.default([]),
@@ -122,6 +139,7 @@ export const productCreateSchema = z
     message: 'At least one category is required.',
     path: ['categoryIds'],
   })
+  .refine(flashSaleWindow, flashSaleWindowIssue)
 
 export const productUpdateSchema = z
   .object(productFields)
@@ -149,6 +167,7 @@ export const productUpdateSchema = z
       path: ['primaryCategoryId'],
     },
   )
+  .refine(flashSaleWindow, flashSaleWindowIssue)
 
 export const statusSchema = z.object({ active: formBoolean })
 

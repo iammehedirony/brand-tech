@@ -5,6 +5,7 @@ import { getApiErrorMessage } from '../lib/apiError'
 import ProductExplorer from '../components/catalog/ProductExplorer'
 import BrandMarquee from '../components/home/BrandMarquee'
 import CategoryStrip from '../components/home/CategoryStrip'
+import FlashSale from '../components/home/FlashSale'
 import HeroCarousel from '../components/home/HeroCarousel'
 import PerksStrip from '../components/home/PerksStrip'
 
@@ -12,6 +13,10 @@ export default function HomePage() {
   const { db, isLoading, error } = useCatalogQuery()
 
   const products = getStoreProducts(db)
+  const flashProducts = products.filter((product) => product.flashSale === true)
+  const featuredProducts = products.filter(
+    (product) => product.flashSale !== true,
+  )
   const categories = getStoreCategories(db)
   const banners = (Array.isArray(db.banners) ? db.banners : [])
     .filter((banner) => banner.active !== false)
@@ -43,12 +48,16 @@ export default function HomePage() {
         <>
           <CategoryStrip categories={categories} />
 
+          <FlashSale products={flashProducts} settings={db.settings} />
+
           <ProductExplorer
-            products={products}
+            products={featuredProducts}
             db={db}
+            settings={db.settings}
             title="Featured products"
             eyebrow="Explore the store"
             rootCategoriesOnly
+            showFilters={false}
           />
 
           <BrandMarquee brands={brands} />

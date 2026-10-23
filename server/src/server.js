@@ -4,7 +4,24 @@ import prisma, { pool } from './lib/prisma.js'
 import { logger } from './utils/logger.js'
 
 let server
+let flashSaleTimer
 let shuttingDown = false
+
+async function expireFlashSales() {
+  try {
+    const { count } = await prisma.product.updateMany({
+      where: { flashSale: true, flashSaleEndsAt: { lte: new Date() } },
+      data: { flashSale: false },
+    })
+    if (count) {
+      logger.info(`Moved ${count} product(s) out of the flash sale.`)
+    }
+  } catch (error) {
+    logger.error('Failed to expire flash sale products.', {
+      message: error.message,
+    })
+  }
+}
 
 async function connectDatabase() {
   await prisma.$queryRaw`SELECT 1`
@@ -28,12 +45,17 @@ async function start() {
       `BrandTech server listening on http://localhost:${env.port} (${env.nodeEnv})`,
     )
   })
+
+  await expireFlashSales()
+  flashSaleTimer = setInterval(expireFlashSales, 60_000)
+  flashSaleTimer.unref()
 }
 
 function shutdown(signal) {
   if (shuttingDown) return
   shuttingDown = true
   logger.info(`${signal} received. Shutting down server...`)
+  if (flashSaleTimer) clearInterval(flashSaleTimer)
 
   if (!server) {
     Promise.allSettled([prisma.$disconnect(), pool.end()])

@@ -33,6 +33,8 @@ const productSelect = {
   compareAtPrice: true,
   stock: true,
   active: true,
+  flashSale: true,
+  flashSaleEndsAt: true,
   part: true,
   warranty: true,
   categoryLinks: { select: categoryLinkSelect },
@@ -53,6 +55,9 @@ function serializeProduct(product) {
     .map(({ category, isPrimary }) => ({ ...category, isPrimary }))
   return {
     ...data,
+    flashSale:
+      product.flashSale === true &&
+      (!product.flashSaleEndsAt || product.flashSaleEndsAt > new Date()),
     tags:
       product.tags
         ?.map(({ tag }) => tag)

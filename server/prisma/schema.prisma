@@ -154,6 +154,8 @@ model Product {
   compareAtPrice  Decimal?      @db.Decimal(12, 2)
   stock           Int           @default(0)
   active          Boolean       @default(true)
+  flashSale       Boolean       @default(false)
+  flashSaleEndsAt DateTime?
   part            ProductPart   @default(OTHER)
   warranty        String?
   createdAt       DateTime      @default(now())

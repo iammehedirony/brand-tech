@@ -18,6 +18,14 @@ function normalizeSpecifications(value) {
     .filter((group) => group.group && group.items.length)
 }
 
+function normalizeDateTimeLocal(value) {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  const pad = (part) => String(part).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
 export function normalizeProduct(product) {
   if (!product) return null
 
@@ -45,6 +53,9 @@ export function normalizeProduct(product) {
       typeof image === 'string' ? image : image?.url,
     ).filter(Boolean),
     tag: product.tag ?? product.tags?.[0]?.name ?? '',
+    flashSale: product.flashSale === true,
+    flashSaleActive: product.flashSaleActive ?? product.flashSale === true,
+    flashSaleEndsAt: normalizeDateTimeLocal(product.flashSaleEndsAt),
   }
 }
 
