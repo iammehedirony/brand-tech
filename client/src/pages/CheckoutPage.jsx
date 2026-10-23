@@ -17,7 +17,7 @@ function addressToForm(address, user) {
     division: address?.division || '',
     district: address?.district || '',
     upazila: address?.upazila || '',
-    ward: address?.ward || '',
+    ward: address?.ward || address?.area || '',
     address: address?.address || '',
   }
 }
@@ -216,7 +216,7 @@ export default function CheckoutPage() {
       !form.upazila
     ) {
       setError(
-        'Complete your name, mobile, division, district, upazila and address.',
+        'Complete your name, mobile, division, district, upazila/thana and address.',
       )
       return
     }
@@ -229,20 +229,31 @@ export default function CheckoutPage() {
       return
     }
 
-    if (!savedId) {
-      setError('Select a saved delivery address before placing the order.')
-      return
-    }
     if (isSubmitting) return
     setIsSubmitting(true)
     setError('')
+    const shipping = savedId
+      ? { addressId: Number(savedId), note: note.trim() }
+      : {
+          address: {
+            label: 'Delivery address',
+            name: form.name.trim(),
+            phone,
+            division: form.division,
+            district: form.district,
+            upazila: form.upazila,
+            area: form.ward.trim() || undefined,
+            address: form.address.trim(),
+          },
+          note: note.trim(),
+        }
     orderMutation.mutate(
       {
         items: cartLines.map((line) => ({
           productId: Number(line.id || line.productId),
           quantity: Number(line.quantity),
         })),
-        shipping: { addressId: Number(savedId), note: note.trim() },
+        shipping,
           paymentMethod: payMethod === 'bKash' ? 'BKASH' : 'COD',
         ...(trx.trim() ? { transactionRef: trx.trim() } : {}),
       },
@@ -374,7 +385,7 @@ export default function CheckoutPage() {
 
             <div className="bt-form-row">
               <label className="bt-label">
-                Upazila / thana
+                Upazila / Thana
                 <select
                   className="bt-input"
                   value={form.upazila}
@@ -384,7 +395,7 @@ export default function CheckoutPage() {
                 >
                   <option value="">
                     {selectedDistrict
-                      ? 'Choose upazila'
+                      ? 'Choose Upazila/Thana'
                       : 'Choose district first'}
                   </option>
                   {form.upazila && !upazilas.includes(form.upazila) ? (

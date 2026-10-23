@@ -414,7 +414,7 @@ function AccountDashboard({ user }) {
         label: address.label.trim(),
         phone: address.phone.trim(),
         address: address.address.trim(),
-        ward: address.ward.trim(),
+        area: address.ward.trim(),
       })
       setAddress({
         label: 'Home',
@@ -646,7 +646,7 @@ function AccountDashboard({ user }) {
             </div>
             <div className="bt-form-row">
               <label className="bt-label">
-                Upazila / thana
+                Upazila / Thana
                 <select
                   className="bt-input"
                   value={address.upazila}
@@ -658,7 +658,7 @@ function AccountDashboard({ user }) {
                   }
                   disabled={!selectedDistrict}
                 >
-                  <option value="">Choose upazila</option>
+                  <option value="">Choose Upazila/Thana</option>
                   {address.upazila && !upazilas.includes(address.upazila) ? (
                     <option value={address.upazila}>{address.upazila}</option>
                   ) : null}

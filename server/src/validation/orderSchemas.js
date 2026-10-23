@@ -5,10 +5,27 @@ const items = z.array(z.object({
   quantity: z.coerce.number().int().positive().max(100),
 })).max(100)
 
-const shipping = z.object({
-  addressId: z.coerce.number().int().positive(),
-  note: z.string().trim().max(1000).optional(),
+const shippingAddress = z.object({
+  label: z.string().trim().min(1).max(50).optional(),
+  name: z.string().trim().min(1).max(100).optional(),
+  phone: z.string().trim().max(30).optional(),
+  division: z.string().trim().min(1).max(100),
+  district: z.string().trim().min(1).max(100),
+  upazila: z.string().trim().max(100).optional(),
+  area: z.string().trim().max(100).optional(),
+  address: z.string().trim().min(3).max(255),
 })
+
+const shipping = z
+  .object({
+    addressId: z.coerce.number().int().positive().optional(),
+    address: shippingAddress.optional(),
+    note: z.string().trim().max(1000).optional(),
+  })
+  .refine((value) => Boolean(value.addressId || value.address), {
+    message: 'Provide a saved address or delivery address details.',
+    path: ['addressId'],
+  })
 
 export const checkoutPreviewSchema = z.object({
   items: items.optional(),

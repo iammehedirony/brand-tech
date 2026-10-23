@@ -63,6 +63,23 @@ async function assertAddress(userId, addressId, client = prisma) {
   return address
 }
 
+async function resolveShippingAddress(userId, shipping, client = prisma) {
+  if (shipping?.addressId) {
+    return assertAddress(userId, shipping.addressId, client)
+  }
+  if (shipping?.address) {
+    const { name: _name, ...addressData } = shipping.address
+    return client.address.create({
+      data: {
+        ...addressData,
+        label: addressData.label || 'Delivery address',
+        userId,
+      },
+    })
+  }
+  throw new AppError('Provide a saved address or delivery address details.', 400)
+}
+
 export async function previewCheckout(userId, input) {
   const items = await resolveItems(userId, input.items)
   if (input.shipping?.addressId) await assertAddress(userId, input.shipping.addressId)
@@ -97,8 +114,11 @@ export async function createOrder(userId, input, options = {}) {
       }
     }
     const items = await resolveItems(userId, input.items, transaction)
-    const address = await assertAddress(userId, input.shipping.addressId, transaction)
+    const address = await resolveShippingAddress(userId, input.shipping, transaction)
     const pricing = await calculateTotals(items, transaction)
+    const shippingSnapshot = input.shipping?.address?.name
+      ? { ...address, name: input.shipping.address.name }
+      : address
 
     for (const item of items) {
       const result = await transaction.product.updateMany({
@@ -121,7 +141,7 @@ export async function createOrder(userId, input, options = {}) {
         deliveryFee: pricing.deliveryFee,
         total: pricing.total,
         note: input.shipping.note || null,
-        shipping: address,
+        shipping: shippingSnapshot,
         items: {
           create: pricing.items.map((item) => ({
             productId: item.productId,

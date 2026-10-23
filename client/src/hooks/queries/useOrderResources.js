@@ -33,9 +33,14 @@ export function useCheckoutMutations() {
     previewMutation: useMutation({ mutationFn: previewCheckout }),
     orderMutation: useMutation({
       mutationFn: createOrder,
-      onSuccess: () => {
-        refreshOrders()
+      onSuccess: (order) => {
+        queryClient.setQueryData(queryKeys.orders.detail(order.id), order)
+        queryClient.removeQueries({
+          queryKey: queryKeys.orders.all,
+          exact: true,
+        })
         queryClient.invalidateQueries({ queryKey: queryKeys.commerce.cart })
+        queryClient.invalidateQueries({ queryKey: queryKeys.user.addresses })
       },
     }),
     cancelMutation: useMutation({
